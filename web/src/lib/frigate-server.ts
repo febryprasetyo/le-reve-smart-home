@@ -96,6 +96,35 @@ function getValidatedFrigateTarget() {
   };
 }
 
+/** Permintaan ke Frigate memakai target tervalidasi; `path` diawali "/". */
+export async function frigateRequest(
+  path: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<Response> {
+  const target = getValidatedFrigateTarget();
+  if (!target) {
+    throw new Error("FRIGATE_DISABLED");
+  }
+  if (!path.startsWith("/")) {
+    throw new Error("INVALID_PATH");
+  }
+
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, signal, headers, ...rest } = init;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const merged = new Headers(headers);
+  for (const [key, value] of Object.entries(buildFrigateAuthHeaders(target))) {
+    merged.set(key, value);
+  }
+
+  return fetch(`${target.url}${path}`, {
+    ...rest,
+    cache: "no-store",
+    redirect: "error",
+    signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
+    headers: merged,
+  });
+}
+
 export async function testFrigateConnection(params: {
   url: string;
   username?: string;

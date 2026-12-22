@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { redactFrigateJson } from "@/lib/cctv/redact";
+
+const cams = ["carport"];
+
+describe("redactFrigateJson", () => {
+  it("config hanya memuat bagian aman kamera terdaftar", () => {
+    const out = redactFrigateJson(
+      "api/config",
+      {
+        go2rtc: { streams: { carport: ["rtsp://u:p@10.0.0.2/s"] } },
+        mqtt: { host: "10.0.0.3", user: "u" },
+        cameras: {
+          carport: {
+            ffmpeg: { inputs: [{ path: "rtsp://u:p@10.0.0.2/s" }] },
+            onvif: { host: "10.0.0.2", password: "p" },
+            record: { enabled: true },
+            objects: { track: ["person"] },
+          },
+          garasi: { record: { enabled: true } },
+        },
+      },
+      cams,
+    );
+    expect(out).toEqual({
+      cameras: { carport: { record: { enabled: true }, objects: { track: ["person"] } } },
+    });
+  });
+  it("stats tanpa cmdline, URL, dan kamera asing", () => {
+    expect(
+      redactFrigateJson(
+        "api/stats",
+        {
+          cameras: { carport: { camera_fps: 5 }, garasi: { camera_fps: 5 } },
+          cpu_usages: { "1": { cpu: "2.0", cmdline: "ffmpeg -i rtsp://u:p@h/s" } },
+          service: { uptime: 1, url: "http://10.0.0.2:5000" },
+        },
+        cams,
+      ),
+    ).toEqual({
+      cameras: { carport: { camera_fps: 5 } },
+      cpu_usages: { "1": { cpu: "2.0" } },
+      service: { uptime: 1 },
+    });
+  });
+  it("daftar ekspor hanya kamera terdaftar", () =>
+    expect(redactFrigateJson("api/exports", [{ camera: "carport" }, { camera: "garasi" }], cams)).toEqual([
+      { camera: "carport" },
+    ]));
+});
