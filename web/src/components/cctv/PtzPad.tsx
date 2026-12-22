@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ZoomIn, ZoomOut } from "lucide-react";
-import { cameraInfo } from "@/lib/cctv/control";
+import { createPtzHold, type PtzHold } from "@/lib/cctv/ptz-hold";
 import type { CctvCamera } from "@/lib/cctv/types";
 import { sendControl } from "./sendControl";
 
@@ -20,48 +20,46 @@ const isActivationKey = (key: string) => key === " " || key === "Enter";
 export function PtzPad({ camera }: { camera: CctvCamera }) {
   const [presets, setPresets] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const holdingRef = useRef(false);
-  // Perintah dikirim berurutan supaya "stop" tidak mendahului "move".
-  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const holdRef = useRef<PtzHold>(null);
 
-  const send = useCallback(
-    (action: "move" | "zoom" | "preset" | "stop", argument?: string) => {
-      queueRef.current = queueRef.current
-        .then(() => sendControl({ kind: "ptz", camera: camera.id, action, argument }))
-        .then(setError);
-    },
-    [camera.id],
-  );
-
-  const stop = useCallback(() => {
-    if (!holdingRef.current) return;
-    holdingRef.current = false;
-    send("stop");
-  }, [send]);
-
-  // Jangan biarkan kamera terus bergerak bila tombol hilang saat masih ditekan.
-  useEffect(() => stop, [stop]);
+  useEffect(() => {
+    const hold = createPtzHold(
+      (step, signal) => sendControl({ kind: "ptz", camera: camera.id, ...step }, signal),
+      setError,
+    );
+    holdRef.current = hold;
+    const onHide = () => hold.unload();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") hold.unload();
+    };
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVisibility);
+      // Jangan biarkan kamera terus bergerak bila tombol hilang saat masih ditekan.
+      hold.release();
+    };
+  }, [camera.id]);
 
   useEffect(() => {
     if (!camera.frigate) return;
-    const name = camera.frigate;
     const controller = new AbortController();
-    fetch("/api/cctv/frigate/api/config", { cache: "no-store", signal: controller.signal })
+    fetch(`/api/cctv/frigate/api/${encodeURIComponent(camera.frigate)}/ptz/info`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) return;
-        const config = (await res.json()) as { cameras?: Record<string, unknown> };
-        setPresets(cameraInfo(config.cameras?.[name]).presets);
+        const info = (await res.json()) as { presets?: unknown };
+        setPresets(Array.isArray(info.presets) ? info.presets.filter((v) => typeof v === "string") : []);
       })
       // Tanpa daftar preset, tombol arah tetap berfungsi.
       .catch(() => {});
     return () => controller.abort();
   }, [camera.frigate]);
 
-  const start = (action: "move" | "zoom", argument: string) => {
-    if (holdingRef.current) return;
-    holdingRef.current = true;
-    send(action, argument);
-  };
+  const stop = () => holdRef.current?.release();
 
   return (
     <div
@@ -79,7 +77,7 @@ export function PtzPad({ camera }: { camera: CctvCamera }) {
             aria-label={label}
             title={label}
             onPointerDown={(e) => {
-              if (e.button === 0) start(action, argument);
+              if (e.button === 0) holdRef.current?.press(action, argument);
             }}
             onPointerUp={stop}
             onPointerCancel={stop}
@@ -88,10 +86,16 @@ export function PtzPad({ camera }: { camera: CctvCamera }) {
             onKeyDown={(e) => {
               if (!isActivationKey(e.key)) return;
               e.preventDefault();
-              if (!e.repeat) start(action, argument);
+              if (!e.repeat) holdRef.current?.press(action, argument);
             }}
             onKeyUp={(e) => {
-              if (isActivationKey(e.key)) stop();
+              if (!isActivationKey(e.key)) return;
+              e.preventDefault();
+              stop();
+            }}
+            // Klik tanpa pointer (pembaca layar) tidak punya "lepas": kirim gerak singkat.
+            onClick={(e) => {
+              if (e.detail === 0) holdRef.current?.tap(action, argument);
             }}
             onContextMenu={(e) => e.preventDefault()}
             className="grid size-11 touch-none select-none place-items-center rounded-full bg-chip text-ink transition active:bg-amber-500 active:text-white"
@@ -106,7 +110,7 @@ export function PtzPad({ camera }: { camera: CctvCamera }) {
             <button
               key={preset}
               type="button"
-              onClick={() => send("preset", preset)}
+              onClick={() => holdRef.current?.preset(preset)}
               aria-label={`Ke posisi ${preset}`}
               className="min-h-11 rounded-full bg-chip px-4 text-xs font-semibold text-ink transition hover:bg-track"
             >

@@ -1,12 +1,11 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { isAllowedFrigatePath, scopeFrigateQuery } from "@/lib/cctv/allowlist";
 import { camerasFromDevices } from "@/lib/cctv/cameras";
-import { redactFrigateJson } from "@/lib/cctv/redact";
+import { isRedactedFrigatePath, redactFrigateJson } from "@/lib/cctv/redact";
 import { getAdminConfig } from "@/lib/config-repo";
 import { frigateRequest } from "@/lib/frigate-server";
 
 const FORWARDED_HEADERS = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"];
-const REDACTED_PATHS = new Set(["api/config", "api/stats", "api/exports"]);
 const TIMEOUT_MS = 30_000;
 
 function fail(status: number, error: string) {
@@ -31,7 +30,8 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/cctv/frigate
   if (range) headers.set("Range", range);
 
   // JSON yang disaring dibaca utuh di server, jadi pembacaan body-nya ikut dibatasi.
-  const signal = REDACTED_PATHS.has(path)
+  const redacted = isRedactedFrigatePath(path);
+  const signal = redacted
     ? AbortSignal.any([req.signal, AbortSignal.timeout(TIMEOUT_MS)])
     : req.signal;
 
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/cctv/frigate
     if (upstream.status === 401 || upstream.status === 403) return fail(502, "Gagal menghubungi Frigate");
     if (!upstream.ok) return fail(upstream.status, `Frigate mengembalikan status ${upstream.status}`);
 
-    if (REDACTED_PATHS.has(path)) {
+    if (redacted) {
       const body = redactFrigateJson(path, await upstream.json(), cameras);
       return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
     }

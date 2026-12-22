@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redactFrigateJson } from "@/lib/cctv/redact";
+import { isRedactedFrigatePath, redactFrigateJson } from "@/lib/cctv/redact";
 
 const cams = ["carport"];
 
@@ -55,24 +55,21 @@ describe("redactFrigateJson", () => {
     ]));
 });
 
-describe("redactFrigateJson preset PTZ", () => {
-  it("hanya nama preset, tanpa data ONVIF lain", () =>
+describe("redactFrigateJson ptz/info", () => {
+  const path = "api/carport/ptz/info";
+  it("hanya nama preset yang sah", () =>
     expect(
       redactFrigateJson(
-        "api/config",
-        {
-          cameras: {
-            carport: {
-              onvif: {
-                host: "10.0.0.2",
-                user: "u",
-                password: "p",
-                presets: ["rumah", "rtsp://u:p@h/s", 5, "a".repeat(41)],
-              },
-            },
-          },
-        },
+        path,
+        { name: "carport", features: ["pt"], host: "10.0.0.2", presets: ["rumah", "rtsp://u:p@h/s", 5, "a".repeat(41)] },
         cams,
       ),
-    ).toEqual({ cameras: { carport: { ptz: { presets: ["rumah"] } } } }));
+    ).toEqual({ presets: ["rumah"] }));
+  it.each([undefined, null, "rtsp://u:p@h/s", ["rumah"], { presets: "rumah" }, {}])("bentuk %j menjadi kosong", (body) =>
+    expect(redactFrigateJson(path, body, cams)).toEqual({ presets: [] }),
+  );
+  it("termasuk jalur yang wajib disaring", () => {
+    for (const p of [path, "api/config", "api/stats", "api/exports"]) expect(isRedactedFrigatePath(p)).toBe(true);
+    expect(isRedactedFrigatePath("api/carport/latest.jpg")).toBe(false);
+  });
 });

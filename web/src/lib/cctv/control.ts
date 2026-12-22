@@ -40,7 +40,7 @@ const asObject = (value: unknown): Json =>
 const asStrings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 
-export type CameraInfo = { retention: string[]; objects: string[]; presets: string[] };
+export type CameraInfo = { retention: string[]; objects: string[] };
 
 /** Ringkasan satu kamera dari `/api/config` yang sudah disaring proxy. */
 export function cameraInfo(config: unknown): CameraInfo {
@@ -57,6 +57,5 @@ export function cameraInfo(config: unknown): CameraInfo {
   return {
     retention: entries.flatMap(([label, days]) => (typeof days === "number" ? [`${label}: ${days} hari`] : [])),
     objects: asStrings(asObject(cam.objects).track),
-    presets: asStrings(asObject(cam.ptz).presets),
   };
 }

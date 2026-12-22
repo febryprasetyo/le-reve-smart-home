@@ -25,7 +25,7 @@ export function isAllowedFrigatePath(segments: string[], cameras: string[]): boo
   if (a === "api") {
     if (!cameras.includes(b)) return false;
     if (n === 3) return c === "latest.jpg" || c === "recordings";
-    return n === 4 && c === "recordings" && d === "summary";
+    return n === 4 && ((c === "recordings" && d === "summary") || (c === "ptz" && d === "info"));
   }
   // Nama berkas diawali nama kamera; untuk thumbnail, "-" tidak sah di nama kamera.
   if (a === "exports") {

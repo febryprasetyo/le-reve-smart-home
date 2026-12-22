@@ -76,3 +76,20 @@ describe("scopeFrigateQuery", () => {
   it("teruskan query endpoint lain apa adanya", () =>
     expect(get("api/carport/recordings", "?after=1&before=2")).toBe("?after=1&before=2"));
 });
+
+describe("isAllowedFrigatePath ptz/info", () => {
+  const allowed = (path: string) => isAllowedFrigatePath(path.split("/"), ["carport"]);
+  it("hanya kamera terdaftar, jalur persis", () => {
+    expect(allowed("api/carport/ptz/info")).toBe(true);
+    for (const path of [
+      "api/garasi/ptz/info",
+      "api/carport/ptz",
+      "api/carport/ptz/info/x",
+      "api/carport/ptz/move",
+      "api/carport/info/ptz",
+      "vod/carport/ptz/info",
+    ]) {
+      expect(allowed(path)).toBe(false);
+    }
+  });
+});

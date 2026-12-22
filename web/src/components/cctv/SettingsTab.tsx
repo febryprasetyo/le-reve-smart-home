@@ -21,7 +21,7 @@ const LABELS: Record<ToggleKey, string> = {
 type Camera = CctvStatus["cameras"][number];
 type FrigateCameras = Record<string, unknown>;
 
-function CameraToggles({ camera }: { camera: Camera }) {
+function CameraToggles({ camera, offline }: { camera: Camera; offline: boolean }) {
   const hass = useHassContext();
   // Nilai optimistis selama perintah berjalan; dibuang saat gagal sehingga kembali ke status HA.
   const [pending, setPending] = useState<Partial<Record<ToggleKey, boolean>>>({});
@@ -44,7 +44,7 @@ function CameraToggles({ camera }: { camera: Camera }) {
     const entity = toggleEntity(camera.haPrefix, key);
     return { key, entity, state: hass.states[entity]?.state };
   });
-  const missing = !hass.loading && rows.some((r) => r.state === undefined);
+  const missing = !offline && !hass.loading && rows.some((r) => r.state === undefined);
 
   return (
     <>
@@ -53,7 +53,10 @@ function CameraToggles({ camera }: { camera: Camera }) {
           const busy = pending[key] !== undefined;
           const known = state === "on" || state === "off";
           const checked = pending[key] ?? state === "on";
-          const note = hass.loading
+          // Saat HA putus, cukup satu pesan di atas halaman.
+          const note = offline
+            ? null
+            : hass.loading
             ? "Memuat…"
             : state === undefined
               ? "Entity tidak ditemukan di HA"
@@ -164,13 +167,13 @@ export function SettingsTab({ status }: { status: CctvStatus }) {
     );
   }
 
-  const warning = hass.mode === "unconfigured" ? "Hubungkan Home Assistant di Pengaturan" : hass.error;
+  const offline = hass.mode === "unconfigured" || hass.error !== null;
 
   return (
     <div className="space-y-4">
-      {warning && (
+      {offline && (
         <p role="status" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-ink">
-          {warning}
+          Home Assistant tidak terhubung
         </p>
       )}
       <ul className="grid gap-5 lg:grid-cols-2">
@@ -178,7 +181,7 @@ export function SettingsTab({ status }: { status: CctvStatus }) {
           <li key={camera.id} className="grid min-w-0">
             <Glass className="space-y-3">
               <h2 className="truncate text-[17px] font-semibold text-ink">{camera.label}</h2>
-              <CameraToggles camera={camera} />
+              <CameraToggles camera={camera} offline={offline} />
               <CameraDetails camera={camera} config={frigate ? config : null} />
             </Glass>
           </li>

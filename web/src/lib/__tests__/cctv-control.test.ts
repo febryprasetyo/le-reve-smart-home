@@ -51,22 +51,20 @@ describe("parseControl", () => {
 });
 
 describe("cameraInfo", () => {
-  it("retensi, objek, preset", () =>
+  it("retensi dan objek", () =>
     expect(
       cameraInfo({
         record: { continuous: { days: 1 }, motion: { days: 3 }, alerts: { retain: { days: 14 } } },
         snapshots: { retain: { default: 10 } },
         objects: { track: ["person", "car"] },
-        ptz: { presets: ["rumah"] },
       }),
     ).toEqual({
       retention: ["Rekaman terus-menerus: 1 hari", "Rekaman gerakan: 3 hari", "Peringatan: 14 hari", "Snapshot: 10 hari"],
       objects: ["person", "car"],
-      presets: ["rumah"],
     }));
   it("bentuk lama record.retain", () =>
     expect(cameraInfo({ record: { retain: { days: 7 } } }).retention).toEqual(["Rekaman: 7 hari"]));
-  it("bentuk tak terduga", () => expect(cameraInfo(undefined)).toEqual({ retention: [], objects: [], presets: [] }));
+  it("bentuk tak terduga", () => expect(cameraInfo(undefined)).toEqual({ retention: [], objects: [] }));
 });
 
 describe("POST /api/cctv/control", () => {
