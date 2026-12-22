@@ -14,6 +14,9 @@ export type ReviewItem = {
   detections?: string[];
 };
 
+/** Disiarkan di browser setelah daftar review berubah, supaya badge notifikasi ikut diperbarui. */
+export const REVIEW_CHANGED = "cctv-review-changed";
+
 const SAFE_ID = /^[A-Za-z0-9._-]{1,160}$/;
 const THUMB_PATH = /^clips\/review\/[A-Za-z0-9._-]+$/;
 const MEDIA_ROOT = "/media/frigate/";

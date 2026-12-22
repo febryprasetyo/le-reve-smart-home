@@ -88,8 +88,9 @@ function ConfirmContent({ title, body, confirmLabel, busy, onConfirm, onCancel }
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
-            className="min-h-11 rounded-full bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:opacity-60"
+            // aria-disabled menjaga fokus tetap di dialog, sehingga Escape tidak menutupnya paksa.
+            aria-disabled={busy}
+            className="min-h-11 rounded-full bg-red-600 px-5 text-sm font-semibold text-white transition hover:bg-red-700 aria-disabled:opacity-60"
           >
             {confirmLabel}
           </button>

@@ -69,6 +69,17 @@ describe("route review CCTV", () => {
     process.env.DASHBOARD_PASSWORD = "uji-saja";
     saveSettings({
       frigate: { enabled: true, url: "http://192.168.1.20:5000", defaultMode: "snapshot" },
+      devices: [
+        {
+          id: "cam-1",
+          kind: "camera",
+          entityId: "camera.carport",
+          name: "Carport",
+          meta: { source: "auto", frigateCamera: "carport", defaultMode: "snapshot", showOnHome: true },
+          sortOrder: 0,
+          enabled: true,
+        },
+      ],
     });
   });
 
@@ -82,8 +93,22 @@ describe("route review CCTV", () => {
     });
   });
 
-  const viewed = (body: string) =>
-    viewedPost(new NextRequest("http://localhost:3000/api/cctv/review/viewed", { method: "POST", body }));
+  const viewed = (body: string, type = "application/json") =>
+    viewedPost(
+      new NextRequest("http://localhost:3000/api/cctv/review/viewed", {
+        method: "POST",
+        headers: { "Content-Type": type },
+        body,
+      }),
+    );
+
+  /** Frigate tiruan: GET event menjawab kamera yang diberikan, DELETE menjawab status yang diberikan. */
+  const mockEvent = (camera: string, deleteStatus = 200) =>
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) =>
+      init?.method === "DELETE"
+        ? new Response("trace 192.168.1.20", { status: deleteStatus })
+        : Response.json({ camera }),
+    );
 
   const remove = (id: string, admin = true) =>
     deleteEvent(
@@ -116,6 +141,12 @@ describe("route review CCTV", () => {
     expect(JSON.parse(String(spy.mock.calls[0][1]?.body))).toEqual({ ids: ["1766400000.1-abc"] });
   });
 
+  it("viewed menolak selain application/json", async () => {
+    const spy = vi.spyOn(globalThis, "fetch");
+    expect((await viewed('{"ids":["1766400000.1-abc"]}', "text/plain")).status).toBe(415);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it("hapus tanpa cookie admin ditolak", async () => {
     const spy = vi.spyOn(globalThis, "fetch");
     const res = await remove("1766400000.1-abc", false);
@@ -124,11 +155,21 @@ describe("route review CCTV", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("hapus dengan cookie admin meneruskan DELETE", async () => {
-    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ success: true }));
+  it("hapus dengan cookie admin memeriksa kamera lalu meneruskan DELETE", async () => {
+    const spy = mockEvent("carport");
     expect((await remove("1766400000.1-abc")).status).toBe(200);
-    expect(String(spy.mock.calls[0][0])).toBe("http://192.168.1.20:5000/api/events/1766400000.1-abc");
-    expect(spy.mock.calls[0][1]?.method).toBe("DELETE");
+    expect(spy.mock.calls.map(([url, init]) => [init?.method ?? "GET", String(url)])).toEqual([
+      ["GET", "http://192.168.1.20:5000/api/events/1766400000.1-abc"],
+      ["DELETE", "http://192.168.1.20:5000/api/events/1766400000.1-abc"],
+    ]);
+  });
+
+  it("hapus event kamera tak terdaftar ditolak tanpa DELETE", async () => {
+    const spy = mockEvent("garasi");
+    const res = await remove("1766400000.1-abc");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Data tidak ditemukan di Frigate" });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it("hapus menolak id tak sah", async () => {
@@ -142,9 +183,16 @@ describe("route review CCTV", () => {
     [401, 502],
     [500, 502],
   ])("status Frigate %i menjadi %i tanpa detail internal", async (upstream, status) => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("trace 192.168.1.20", { status: upstream }));
-    const res = await remove("1766400000.1-abc");
-    expect(res.status).toBe(status);
-    expect(await res.text()).not.toContain("192.168");
+    for (const spy of [
+      // Gagal saat membaca event.
+      () => vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("trace 192.168.1.20", { status: upstream })),
+      // Gagal saat menghapus.
+      () => mockEvent("carport", upstream),
+    ]) {
+      spy();
+      const res = await remove("1766400000.1-abc");
+      expect(res.status).toBe(status);
+      expect(await res.text()).not.toContain("192.168");
+    }
   });
 });

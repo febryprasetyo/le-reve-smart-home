@@ -10,6 +10,10 @@ const bodySchema = z.object({
 export async function POST(req: NextRequest) {
   await connection();
 
+  // Wajib JSON: menutup POST lintas situs tanpa preflight (text/plain atau form).
+  const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") return fail(415, "Content-Type harus application/json");
+
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail(400, "Daftar id tidak valid");
 

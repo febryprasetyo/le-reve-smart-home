@@ -17,9 +17,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
-import { mapReview } from "@/lib/cctv/review";
+import { mapReview, REVIEW_CHANGED } from "@/lib/cctv/review";
 import type { CctvStatus } from "@/lib/cctv/types";
-import { REVIEW_CHANGED } from "./cctv/ReviewTab";
 
 /** Tutup menu saat klik di luar atau tekan Escape (fokus kembali ke tombol pemicu). */
 function useDismiss(open: boolean, close: () => void) {
@@ -81,7 +80,10 @@ function useCctvAlerts(enabled: boolean): Notice[] {
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
+    let latest = 0;
     const load = async () => {
+      if (document.hidden) return;
+      const request = ++latest;
       try {
         const status = (await getJson("/api/cctv/status")) as CctvStatus;
         const items =
@@ -89,7 +91,8 @@ function useCctvAlerts(enabled: boolean): Notice[] {
             ? mapReview(await getJson("/api/cctv/frigate/api/review?reviewed=0&severity=alert&limit=20"))
             : [];
         const now = Date.now();
-        if (!alive) return;
+        // Respons lama tidak boleh menimpa yang lebih baru.
+        if (!alive || request !== latest) return;
         setNotices(
           items.map((item) => ({
             id: `cctv-${item.id}`,
@@ -108,10 +111,12 @@ function useCctvAlerts(enabled: boolean): Notice[] {
     void load();
     const timer = setInterval(load, CCTV_REFRESH_MS);
     window.addEventListener(REVIEW_CHANGED, load);
+    document.addEventListener("visibilitychange", load);
     return () => {
       alive = false;
       clearInterval(timer);
       window.removeEventListener(REVIEW_CHANGED, load);
+      document.removeEventListener("visibilitychange", load);
     };
   }, [enabled]);
 

@@ -1,17 +1,14 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- thumbnail Frigate lewat proxy, next/image tidak cocok */
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Download, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
-import { mapReview, type ReviewItem } from "@/lib/cctv/review";
+import { mapReview, REVIEW_CHANGED, type ReviewItem } from "@/lib/cctv/review";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { Glass } from "../ui";
 import { ConfirmDialog, Modal } from "./ConfirmDialog";
-
-/** Disiarkan setelah daftar review berubah, supaya badge notifikasi ikut diperbarui. */
-export const REVIEW_CHANGED = "cctv-review-changed";
 
 const SEVERITIES = [
   { id: "alert", label: "Peringatan" },
@@ -165,13 +162,18 @@ function ReviewList({ status }: { status: CctvStatus }) {
     }
   };
 
-  const closeDelete = useCallback(() => {
-    setDeleting(null);
+  const openDelete = (item: ReviewItem) => {
     setDeleteError(null);
-  }, []);
+    setDeleting(item);
+  };
+
+  const cancelDelete = () => {
+    // Selama penghapusan berjalan dialog tidak boleh ditutup: hasilnya harus terlihat.
+    if (!busy) setDeleting(null);
+  };
 
   const confirmDelete = async () => {
-    if (!deleting?.detections) return;
+    if (busy || !deleting?.detections) return;
     setBusy(true);
     setDeleteError(null);
     try {
@@ -186,10 +188,12 @@ function ReviewList({ status }: { status: CctvStatus }) {
       const { id } = deleting;
       removed.current.add(id);
       setResult((r) => ({ ...r, items: r.items.filter((i) => i.id !== id) }));
-      closeDelete();
+      setDeleting(null);
       // Kartu pemicu sudah hilang, jadi fokus dipindahkan ke judul daftar.
       requestAnimationFrame(() => headingRef.current?.focus());
-      window.dispatchEvent(new Event(REVIEW_CHANGED));
+      // Frigate tetap menyimpan item review: tandai dilihat supaya hilang dari badge.
+      // markViewed juga menyiarkan REVIEW_CHANGED.
+      await markViewed([id]);
     } catch {
       setDeleteError({ text: "Tidak dapat terhubung ke server", locked: false });
     } finally {
@@ -283,9 +287,9 @@ function ReviewList({ status }: { status: CctvStatus }) {
             const name = `${labelText(item)} di ${cameraLabel(item.camera)}, ${fmtWhen(item.start)}`;
             const first = item.detections?.[0];
             return (
-              <li key={item.id} className="overflow-hidden rounded-2xl border border-stone-900/10 bg-chip">
-                <button type="button" onClick={() => setPlaying(item)} aria-label={`Putar klip: ${name}`} className="block aspect-video w-full bg-stone-900/20">
-                  {item.thumb && <img src={item.thumb} alt="" loading="lazy" className="size-full object-cover" />}
+              <li key={item.id} className="rounded-2xl border border-stone-900/10 bg-chip">
+                <button type="button" onClick={() => setPlaying(item)} aria-label={`Putar klip: ${name}`} className="block aspect-video w-full rounded-t-2xl bg-stone-900/20">
+                  {item.thumb && <img src={item.thumb} alt="" loading="lazy" className="size-full rounded-t-2xl object-cover" />}
                 </button>
                 <div className="space-y-2 px-3 py-2.5">
                   <div className="min-w-0">
@@ -309,7 +313,7 @@ function ReviewList({ status }: { status: CctvStatus }) {
                         <a href={clipUrl(first)} download={`${item.camera}-${first}.mp4`} aria-label={`Unduh klip: ${name}`} title="Unduh klip" className={action}>
                           <Download className="size-4" aria-hidden />
                         </a>
-                        <button type="button" onClick={() => setDeleting(item)} aria-label={`Hapus: ${name}`} title="Hapus" className={action}>
+                        <button type="button" onClick={() => openDelete(item)} aria-label={`Hapus: ${name}`} title="Hapus" className={action}>
                           <Trash2 className="size-4" aria-hidden />
                         </button>
                       </>
@@ -330,10 +334,12 @@ function ReviewList({ status }: { status: CctvStatus }) {
         confirmLabel="Hapus"
         busy={busy}
         onConfirm={() => void confirmDelete()}
-        onCancel={closeDelete}
+        onCancel={cancelDelete}
         body={
           <>
-            <p>Hapus event ini? Klip dan snapshot ikut terhapus dan tidak bisa dikembalikan.</p>
+            <p>
+              Hapus {(deleting?.detections?.length ?? 0) > 1 ? `${deleting?.detections?.length} event` : "event"} ini? Klip dan snapshot ikut terhapus dan tidak bisa dikembalikan.
+            </p>
             {deleteError && (
               <p role="alert" className="font-medium text-red-700 dark:text-red-400">
                 {deleteError.text}
