@@ -16,6 +16,10 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { useConfig } from "@/hooks/ConfigProvider";
+import { mapReview } from "@/lib/cctv/review";
+import type { CctvStatus } from "@/lib/cctv/types";
+import { REVIEW_CHANGED } from "./cctv/ReviewTab";
 
 /** Tutup menu saat klik di luar atau tekan Escape (fokus kembali ke tombol pemicu). */
 function useDismiss(open: boolean, close: () => void) {
@@ -60,7 +64,59 @@ const triggerClass =
 
 /* ------------------------------ Notifikasi ------------------------------ */
 
-type Notice = { id: string; icon: LucideIcon; tone: string; title: string; body: string; minutesAgo: number };
+type Notice = { id: string; icon: LucideIcon; tone: string; title: string; body: string; minutesAgo: number; href?: string };
+
+const CCTV_REFRESH_MS = 60_000;
+
+async function getJson(url: string): Promise<unknown> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+/** Peringatan Frigate yang belum dilihat; kosong bila mode bukan "frigate". */
+function useCctvAlerts(enabled: boolean): Notice[] {
+  const [notices, setNotices] = useState<Notice[]>([]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    const load = async () => {
+      try {
+        const status = (await getJson("/api/cctv/status")) as CctvStatus;
+        const items =
+          status.mode === "frigate"
+            ? mapReview(await getJson("/api/cctv/frigate/api/review?reviewed=0&severity=alert&limit=20"))
+            : [];
+        const now = Date.now();
+        if (!alive) return;
+        setNotices(
+          items.map((item) => ({
+            id: `cctv-${item.id}`,
+            icon: ScanEye,
+            tone: "text-red-700 bg-red-500/15",
+            title: `Peringatan di ${status.cameras.find((c) => c.frigate === item.camera)?.label ?? item.camera}`,
+            body: item.labels.join(", ") || "Gerakan",
+            minutesAgo: Math.max(0, Math.round((now - item.start * 1000) / 60_000)),
+            href: "/cctv?tab=review",
+          })),
+        );
+      } catch {
+        // Gagal sementara: daftar terakhir dipertahankan.
+      }
+    };
+    void load();
+    const timer = setInterval(load, CCTV_REFRESH_MS);
+    window.addEventListener(REVIEW_CHANGED, load);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener(REVIEW_CHANGED, load);
+    };
+  }, [enabled]);
+
+  return enabled ? notices : [];
+}
 
 // Data contoh sampai notifikasi Home Assistant (persistent_notification / automasi) disambungkan.
 const DEMO_NOTICES: Notice[] = [
@@ -83,10 +139,16 @@ export function NotificationMenu({ haError }: { haError: string | null }) {
   const [read, setRead] = useState<Set<string>>(() => new Set(["wifi", "update"]));
   const { rootRef, buttonRef } = useDismiss(open, () => setOpen(false));
   const panelId = useId();
+  const { config } = useConfig();
+  const alerts = useCctvAlerts(Boolean(config?.frigateConfigured && config.modules.frigateEvents));
 
-  const notices: Notice[] = haError
-    ? [{ id: "ha-error", icon: CircleAlert, tone: "text-red-700 bg-red-500/15", title: "Koneksi Home Assistant", body: haError, minutesAgo: 0 }, ...DEMO_NOTICES]
-    : DEMO_NOTICES;
+  const notices: Notice[] = [
+    ...(haError
+      ? [{ id: "ha-error", icon: CircleAlert, tone: "text-red-700 bg-red-500/15", title: "Koneksi Home Assistant", body: haError, minutesAgo: 0 }]
+      : []),
+    ...alerts,
+    ...DEMO_NOTICES,
+  ];
   const unread = notices.filter((n) => !read.has(n.id)).length;
 
   return (
@@ -113,7 +175,7 @@ export function NotificationMenu({ haError }: { haError: string | null }) {
           <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
             <div>
               <h2 className="text-[15px] font-semibold text-ink">Notifikasi</h2>
-              <p className="text-[11px] text-ink-muted">Data contoh</p>
+              <p className="text-[11px] text-ink-muted">{alerts.length ? "Peringatan CCTV dan data contoh" : "Data contoh"}</p>
             </div>
             <button
               type="button"
@@ -128,25 +190,41 @@ export function NotificationMenu({ haError }: { haError: string | null }) {
             {notices.map((n) => {
               const isUnread = !read.has(n.id);
               const Icon = n.icon;
+              const rowClass = `flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-track ${isUnread ? "bg-amber-500/[0.07]" : ""}`;
+              const markRead = () => setRead((r) => new Set(r).add(n.id));
+              const content = (
+                <>
+                  <span className={`grid size-9 shrink-0 place-items-center rounded-full ${n.tone}`}>
+                    <Icon className="size-[18px]" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-sm leading-tight text-ink ${isUnread ? "font-semibold" : "font-medium"}`}>
+                      {n.title}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-ink-muted">{n.body}</span>
+                    <span className="mt-0.5 block text-[11px] text-ink-muted">{n.minutesAgo ? ago(n.minutesAgo) : "Baru saja"}</span>
+                  </span>
+                  {isUnread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-600" aria-label="Belum dibaca" />}
+                </>
+              );
               return (
                 <li key={n.id}>
-                  <button
-                    type="button"
-                    onClick={() => setRead((r) => new Set(r).add(n.id))}
-                    className={`flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-track ${isUnread ? "bg-amber-500/[0.07]" : ""}`}
-                  >
-                    <span className={`grid size-9 shrink-0 place-items-center rounded-full ${n.tone}`}>
-                      <Icon className="size-[18px]" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm leading-tight text-ink ${isUnread ? "font-semibold" : "font-medium"}`}>
-                        {n.title}
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs text-ink-muted">{n.body}</span>
-                      <span className="mt-0.5 block text-[11px] text-ink-muted">{n.minutesAgo ? ago(n.minutesAgo) : "Baru saja"}</span>
-                    </span>
-                    {isUnread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-600" aria-label="Belum dibaca" />}
-                  </button>
+                  {n.href ? (
+                    <Link
+                      href={n.href}
+                      onClick={() => {
+                        markRead();
+                        setOpen(false);
+                      }}
+                      className={rowClass}
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <button type="button" onClick={markRead} className={rowClass}>
+                      {content}
+                    </button>
+                  )}
                 </li>
               );
             })}
