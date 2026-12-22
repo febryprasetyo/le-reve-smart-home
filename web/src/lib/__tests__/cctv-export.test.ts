@@ -200,6 +200,19 @@ describe("route ekspor CCTV", () => {
     expect(JSON.parse(String(spy.mock.calls[1][1]?.body))).toEqual({ playback: "realtime", name: "Paket datang" });
   });
 
+  it.each([
+    [400, 400, "Frigate menolak ekspor. Pastikan ada rekaman pada rentang waktu itu."],
+    [422, 400, "Frigate menolak ekspor. Pastikan ada rekaman pada rentang waktu itu."],
+    [401, 502, "Gagal menghubungi Frigate"],
+    [403, 502, "Gagal menghubungi Frigate"],
+    [500, 502, "Gagal menghubungi Frigate"],
+  ])("POST: status Frigate %i menjadi %i tanpa detail internal", async (upstream, status, error) => {
+    mockFrigate([], upstream);
+    const res = await create(valid());
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error });
+  });
+
   it.each([new Response("trace 192.168.1.20", { status: 500 }), Response.json({ error: 1 })])(
     "POST berhenti bila daftar ekspor tidak terbaca",
     async (response) => {

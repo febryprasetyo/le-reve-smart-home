@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, FileVideo, Pencil, Play, RefreshCw, Scissors, Trash2, X } from "lucide-react";
@@ -24,6 +24,8 @@ const action =
 const field = "min-h-11 w-full rounded-full border border-stone-900/12 bg-chip px-4 text-sm font-medium text-ink";
 const label = "flex min-w-0 flex-col gap-1.5 text-xs font-medium text-ink-soft";
 const errorText = "text-sm font-medium text-red-700 dark:text-red-400";
+
+const renameButtonId = (id: string) => `export-rename-${id}`;
 
 const fileUrl = (file: string) => `/api/cctv/frigate/exports/${encodeURIComponent(file)}`;
 
@@ -74,6 +76,9 @@ function ExportForm({ cameras, running, onCreated }: { cameras: Camera[]; runnin
   const check = (nowSec: number) =>
     start === null || end === null ? null : validateExportRange({ start, end, now: nowSec, running });
   const range = now ? check(Math.floor(now.getTime() / 1000)) : null;
+  // Sukses didahulukan: daftar yang bertambah bisa langsung memunculkan galat batas ekspor.
+  const rangeError = range && !range.ok && (!message || message.error) ? range.error : null;
+  const feedback = rangeError ?? message?.text;
 
   const edit = (set: (value: string) => void) => (value: string) => {
     setMessage(null);
@@ -138,15 +143,9 @@ function ExportForm({ cameras, running, onCreated }: { cameras: Camera[]; runnin
             <Scissors className="size-4" aria-hidden />
             {busy ? "Memproses…" : "Buat Ekspor"}
           </button>
-          {range && !range.ok ? (
-            <p role="status" className={errorText}>
-              {range.error}
-            </p>
-          ) : message ? (
-            <p role="status" className={message.error ? errorText : "text-sm text-ink-muted"}>
-              {message.text}
-            </p>
-          ) : null}
+          <p role="status" className={rangeError || message?.error ? errorText : "text-sm text-ink-muted"}>
+            {feedback}
+          </p>
         </div>
       </form>
     </Glass>
@@ -245,15 +244,23 @@ export function ExportTab({ status }: { status: CctvStatus }) {
   const [deleting, setDeleting] = useState<ExportItem | null>(null);
   const [deleteError, setDeleteError] = useState<{ text: string; status: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const loadingRef = useRef(false);
 
   const cameras = status.cameras.flatMap((c) => (c.frigate ? [{ name: c.frigate, label: c.label }] : []));
   const cameraLabel = (name: string) => cameras.find((c) => c.name === name)?.label ?? name;
   const items = result.items ?? [];
   const running = items.filter((i) => i.inProgress).length;
   const refresh = () => setReload((v) => v + 1);
+  const closeRename = (id: string) => {
+    setRenaming(null);
+    // Tombolnya baru terpasang lagi setelah render.
+    requestAnimationFrame(() => document.getElementById(renameButtonId(id))?.focus());
+  };
 
   useEffect(() => {
     const controller = new AbortController();
+    loadingRef.current = true;
     fetch("/api/cctv/frigate/api/exports", { cache: "no-store", signal: controller.signal })
       .then(async (res) => {
         if (!res.ok) throw new Error(`Gagal memuat ekspor (${res.status})`);
@@ -264,6 +271,10 @@ export function ExportTab({ status }: { status: CctvStatus }) {
         const error = err instanceof Error ? err.message : "Gagal memuat ekspor";
         // Daftar lama dipertahankan agar polling tidak berhenti karena satu kegagalan.
         setResult((r) => ({ items: r.items, error }));
+      })
+      .finally(() => {
+        // Muatan yang dibatalkan sudah diganti muatan baru.
+        if (!controller.signal.aborted) loadingRef.current = false;
       });
     return () => controller.abort();
   }, [reload]);
@@ -271,7 +282,8 @@ export function ExportTab({ status }: { status: CctvStatus }) {
   useEffect(() => {
     if (running === 0) return;
     const timer = setInterval(() => {
-      if (!document.hidden) setReload((v) => v + 1);
+      // Muatan yang masih berjalan tidak dibatalkan oleh tick berikutnya.
+      if (!document.hidden && !loadingRef.current) setReload((v) => v + 1);
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [running]);
@@ -296,6 +308,8 @@ export function ExportTab({ status }: { status: CctvStatus }) {
     const { id } = deleting;
     setResult((r) => ({ ...r, items: r.items?.filter((i) => i.id !== id) ?? null }));
     setDeleting(null);
+    // Tombol pemicu sudah hilang, jadi fokus dipindahkan ke judul daftar.
+    requestAnimationFrame(() => headingRef.current?.focus());
     refresh();
   };
 
@@ -320,7 +334,9 @@ export function ExportTab({ status }: { status: CctvStatus }) {
 
       <Glass className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[17px] font-semibold text-ink">Daftar Ekspor</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="text-[17px] font-semibold text-ink">
+            Daftar Ekspor
+          </h2>
           <button type="button" onClick={refresh} className={secondary}>
             <RefreshCw className="size-4" aria-hidden />
             Muat Ulang
@@ -351,9 +367,9 @@ export function ExportTab({ status }: { status: CctvStatus }) {
                 {renaming === item.id ? (
                   <RenameForm
                     item={item}
-                    onCancel={() => setRenaming(null)}
+                    onCancel={() => closeRename(item.id)}
                     onDone={() => {
-                      setRenaming(null);
+                      closeRename(item.id);
                       refresh();
                     }}
                   />
@@ -365,7 +381,7 @@ export function ExportTab({ status }: { status: CctvStatus }) {
                         {cameraLabel(item.camera)}
                         {item.date !== null && ` · ${fmtWhen(item.date)}`}
                       </p>
-                      <p role="status" className="text-xs font-medium text-ink-soft">
+                      <p className="text-xs font-medium text-ink-soft">
                         {item.inProgress ? "Sedang diproses…" : "Selesai"}
                       </p>
                     </div>
@@ -380,7 +396,7 @@ export function ExportTab({ status }: { status: CctvStatus }) {
                           </a>
                         </>
                       )}
-                      <button type="button" onClick={() => setRenaming(item.id)} aria-label={`Ganti nama: ${item.name}`} title="Ganti nama" className={action}>
+                      <button type="button" id={renameButtonId(item.id)} onClick={() => setRenaming(item.id)} aria-label={`Ganti nama: ${item.name}`} title="Ganti nama" className={action}>
                         <Pencil className="size-4" aria-hidden />
                       </button>
                       <button

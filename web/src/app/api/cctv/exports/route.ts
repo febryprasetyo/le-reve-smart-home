@@ -27,9 +27,13 @@ export async function POST(req: NextRequest) {
   const range = validateExportRange({ start, end, now: Math.floor(Date.now() / 1000), running });
   if (!range.ok) return fail(400, range.error);
 
-  return frigateAction(`/api/export/${encodeURIComponent(camera)}/start/${start}/end/${end}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ playback: "realtime", name }),
-  });
+  return frigateAction(
+    `/api/export/${encodeURIComponent(camera)}/start/${start}/end/${end}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playback: "realtime", name }),
+    },
+    "Frigate menolak ekspor. Pastikan ada rekaman pada rentang waktu itu.",
+  );
 }

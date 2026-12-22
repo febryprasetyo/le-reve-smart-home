@@ -70,11 +70,17 @@ export async function rejectForeignExport(id: string): Promise<NextResponse | nu
 }
 
 /** Aksi ubah ke Frigate. Body dan pesan error upstream tidak diteruskan: bisa memuat detail internal. */
-export async function frigateAction(path: string, init: RequestInit): Promise<NextResponse> {
+export async function frigateAction(
+  path: string,
+  init: RequestInit,
+  /** Pesan bila Frigate menolak isi permintaan (400/422). */
+  rejected?: string,
+): Promise<NextResponse> {
   try {
     const upstream = await frigateRequest(path, init);
     await upstream.body?.cancel();
     if (upstream.status === 404) return fail(404, NOT_FOUND);
+    if (rejected && (upstream.status === 400 || upstream.status === 422)) return fail(400, rejected);
     if (!upstream.ok) return fail(502, "Gagal menghubungi Frigate");
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
