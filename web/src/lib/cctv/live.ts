@@ -13,9 +13,9 @@ export function chooseLiveTransport(o: {
 }): LiveTransport {
   if (o.mode !== "frigate" || !o.hasFrigate) return "snapshot";
   if (!o.remote && o.canWebRTC && !o.failed.includes("webrtc")) return "webrtc";
-  // Satu jenis HLS saja: iOS Safari memakai pemutar bawaan, bukan hls.js.
-  const hls: LiveTransport = o.canNativeHls ? "hls-native" : "hls-js";
-  return o.failed.includes(hls) ? "snapshot" : hls;
+  // Bawaan dulu (iOS Safari). Chrome juga bisa mengaku mendukung HLS, jadi bila gagal tetap coba hls.js.
+  if (o.canNativeHls && !o.failed.includes("hls-native")) return "hls-native";
+  return o.failed.includes("hls-js") ? "snapshot" : "hls-js";
 }
 
 export function canTalk(o: {

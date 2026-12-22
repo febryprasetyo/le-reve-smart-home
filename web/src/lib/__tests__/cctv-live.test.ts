@@ -18,6 +18,12 @@ describe("chooseLiveTransport", () => {
   it("webrtc gagal → hls", () => expect(chooseLiveTransport({ ...b, failed: ["webrtc"] })).toBe("hls-js"));
   it("semua gagal → snapshot", () =>
     expect(chooseLiveTransport({ ...b, failed: ["webrtc", "hls-js"] })).toBe("snapshot"));
+  it("hls-native gagal → hls-js → snapshot", () => {
+    const ios = { ...b, remote: true, canNativeHls: true };
+    expect(chooseLiveTransport({ ...ios, failed: ["hls-native"] })).toBe("hls-js");
+    expect(chooseLiveTransport({ ...ios, failed: ["hls-native", "hls-js"] })).toBe("snapshot");
+    expect(chooseLiveTransport({ ...b, canNativeHls: true, failed: ["webrtc", "hls-native"] })).toBe("hls-js");
+  });
   it("mode ha atau kamera tanpa frigate → snapshot", () => {
     expect(chooseLiveTransport({ ...b, mode: "ha" })).toBe("snapshot");
     expect(chooseLiveTransport({ ...b, hasFrigate: false })).toBe("snapshot");

@@ -10,6 +10,7 @@ const WEBRTC_TIMEOUT_MS = 5_000;
 const HLS_TIMEOUT_MS = 15_000;
 const ICE_TIMEOUT_MS = 2_000;
 const SNAPSHOT_INTERVAL_MS = 2_000;
+const RETRY_AFTER_MS = 60_000;
 
 export type LivePlayerProps = {
   camera: CctvCamera & { audio: boolean; online: boolean };
@@ -125,8 +126,16 @@ function connectHls(
         if (closed) return;
         if (!Hls.isSupported()) return onFail();
         const hls = new Hls();
+        let recovered = false;
         hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (data.fatal) onFail();
+          if (!data.fatal) return;
+          // Galat media sering sementara; coba pulihkan sekali sebelum menyerah.
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
+            recovered = true;
+            hls.recoverMediaError();
+            return;
+          }
+          onFail();
         });
         hls.loadSource(url);
         hls.attachMedia(video);
@@ -212,6 +221,14 @@ function Player({ camera, mode, remote, compact = false }: LivePlayerProps) {
   const src = camera.frigate;
   const online = camera.online;
 
+  // Setelah jatuh ke snapshot, coba lagi transport terbaik: gangguannya bisa sementara.
+  const fellBack = transport === "snapshot" && failed.length > 0;
+  useEffect(() => {
+    if (!fellBack) return;
+    const timer = setTimeout(() => setFailed([]), RETRY_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [fellBack]);
+
   useEffect(() => {
     const video = videoRef.current;
     // Kamera offline tidak disambungkan, agar transport tidak keburu dianggap gagal.
@@ -296,13 +313,19 @@ function Player({ camera, mode, remote, compact = false }: LivePlayerProps) {
     }
   };
 
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) return void document.exitFullscreen();
-    const box = boxRef.current;
-    if (box?.requestFullscreen) return void box.requestFullscreen().catch(() => {});
-    // iPhone hanya bisa layar penuh pada elemen video.
-    (videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)
-      ?.webkitEnterFullscreen?.();
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) return await document.exitFullscreen();
+      const box = boxRef.current;
+      if (box?.requestFullscreen) return await box.requestFullscreen();
+      // iPhone hanya bisa layar penuh pada elemen video; snapshot bukan video.
+      if (isVideo) {
+        (videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)
+          ?.webkitEnterFullscreen?.();
+      }
+    } catch {
+      setNotice("Layar penuh tidak tersedia");
+    }
   };
 
   return (
@@ -332,15 +355,7 @@ function Player({ camera, mode, remote, compact = false }: LivePlayerProps) {
             compact ? "p-2 pt-8 text-xs" : "p-3 pt-10 text-xs sm:text-sm"
           }`}
         >
-          <span className={overlayPill}>
-            {online && mode === "frigate" && camera.frigate ? (
-              <>
-                <span className="size-2 rounded-full bg-red-500" aria-hidden />
-                <span className="font-semibold">REC</span>
-              </>
-            ) : null}
-            {camera.label}
-          </span>
+          <span className={overlayPill}>{camera.label}</span>
           {!compact && (
             <span className={`${overlayPill} tabular-nums`}>
               <Clock className="size-3.5" aria-hidden />
