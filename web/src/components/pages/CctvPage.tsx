@@ -66,13 +66,28 @@ function DetectionCards() {
   );
 }
 
+function RetryPanel({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <Glass className="py-14 text-center">
+      <p role="status" className="text-sm text-ink-muted">
+        {text}
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-4 min-h-11 rounded-full bg-amber-500 px-5 text-sm font-semibold text-white transition hover:bg-amber-600"
+      >
+        Coba Lagi
+      </button>
+    </Glass>
+  );
+}
+
 export function CctvPage() {
-  const { status } = useCctvStatus();
+  const { status, error, refresh } = useCctvStatus();
   const tab = useSearchParams().get("tab");
-  const requested = TABS.find((t) => t.key === tab)?.key ?? "live";
+  const active = TABS.find((t) => t.key === tab)?.key ?? "live";
   const disabled = status?.mode === "frigate" ? [] : FRIGATE_ONLY;
-  // Selama status belum ada, tautan langsung ke tab Frigate menunggu, tidak dialihkan ke Live.
-  const active = status && disabled.includes(requested) ? "live" : requested;
 
   return (
     <div className="space-y-5">
@@ -82,7 +97,14 @@ export function CctvPage() {
       {TABS.map(({ key }) => (
         <div key={key} id={panelId(key)} role="tabpanel" aria-labelledby={tabId(key)} hidden={key !== active}>
           {key !== active ? null : !status ? (
-            <p className="py-14 text-center text-sm text-ink-muted">Memuat kamera…</p>
+            error ? (
+              <RetryPanel text="Status CCTV tidak dapat dimuat" onRetry={refresh} />
+            ) : (
+              <p className="py-14 text-center text-sm text-ink-muted">Memuat kamera…</p>
+            )
+          ) : disabled.includes(key) ? (
+            // Satu probe gagal tidak memindahkan pengguna dari tabnya.
+            <RetryPanel text="Frigate terputus — mencoba lagi otomatis" onRetry={refresh} />
           ) : key === "live" ? (
             <div className="space-y-5">
               <LiveTab status={status} />

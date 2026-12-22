@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Expand, Video } from "lucide-react";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { Glass } from "../ui";
 import { LivePlayer } from "./LivePlayer";
+
+const expandId = (cameraId: string) => `cctv-expand-${cameraId}`;
 
 const GRID_KEY = "lereve-cctv-grid";
 // Pilihan 1/4/9 kamera = 1/2/3 kolom; di HP selalu satu kolom.
@@ -28,6 +30,16 @@ export function LiveTab({ status }: { status: CctvStatus }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { cameras, mode, remote } = status;
   const selected = cameras.find((c) => c.id === selectedId);
+  const lastSelected = useRef<string | null>(null);
+
+  // Setelah kembali ke grid, fokus keyboard dikembalikan ke tombol kamera tadi.
+  useEffect(() => {
+    if (selectedId) lastSelected.current = selectedId;
+    else if (lastSelected.current) {
+      document.getElementById(expandId(lastSelected.current))?.focus();
+      lastSelected.current = null;
+    }
+  }, [selectedId]);
 
   const chooseGrid = (size: GridSize) => {
     setGrid(size);
@@ -94,12 +106,14 @@ export function LiveTab({ status }: { status: CctvStatus }) {
                 key={camera.id}
                 // Klik pada gambar memperbesar; tombol di dalam player tetap bekerja sendiri.
                 onClick={(e) => {
+                  if (document.fullscreenElement) return;
                   if (!(e.target as HTMLElement).closest("button")) setSelectedId(camera.id);
                 }}
                 className="min-w-0 cursor-pointer"
               >
                 <LivePlayer camera={camera} mode={mode} remote={remote} compact={grid !== 1} />
                 <button
+                  id={expandId(camera.id)}
                   type="button"
                   onClick={() => setSelectedId(camera.id)}
                   className="mt-1 inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-soft transition hover:bg-track hover:text-ink"

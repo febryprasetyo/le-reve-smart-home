@@ -22,6 +22,9 @@ export function CctvTabs({ active, disabled }: { active: TabKey; disabled: TabKe
   const pathname = usePathname();
   const select = (key: TabKey) => router.replace(`${pathname}?tab=${key}`, { scroll: false });
 
+  // Bila tab terpilih nonaktif, tab aktif pertama tetap bisa dicapai dengan keyboard.
+  const focusable = disabled.includes(active) ? TABS.find((t) => !disabled.includes(t.key))?.key : active;
+
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -54,7 +57,7 @@ export function CctvTabs({ active, disabled }: { active: TabKey; disabled: TabKe
             aria-controls={panelId(key)}
             aria-disabled={off}
             disabled={off}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={key === focusable ? 0 : -1}
             onClick={() => select(key)}
             className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
               selected ? "bg-amber-500 text-white" : "text-ink-soft enabled:hover:bg-track enabled:hover:text-ink"
