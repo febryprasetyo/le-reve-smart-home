@@ -5,6 +5,7 @@ import { Camera, Clock, Maximize, Mic, VideoOff, Volume2, VolumeX } from "lucide
 import { canTalk, chooseLiveTransport, snapshotFileName, type LiveTransport } from "@/lib/cctv/live";
 import type { CctvCamera, CctvMode } from "@/lib/cctv/types";
 import { fmtTime, useNow } from "@/lib/format";
+import { attachHls, canPlayNativeHls } from "./attachHls";
 
 const WEBRTC_TIMEOUT_MS = 5_000;
 const HLS_TIMEOUT_MS = 15_000;
@@ -26,7 +27,7 @@ let capabilities: Capabilities | null = null;
 function readCapabilities(): Capabilities {
   capabilities ??= {
     canWebRTC: typeof RTCPeerConnection !== "undefined",
-    canNativeHls: document.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== "",
+    canNativeHls: canPlayNativeHls(document.createElement("video")),
     secureContext: window.isSecureContext,
   };
   return capabilities;
@@ -102,56 +103,6 @@ function connectWebRtc(
     abort.abort();
     pc.close();
     video.srcObject = null;
-  };
-}
-
-function connectHls(
-  video: HTMLVideoElement,
-  src: string,
-  native: boolean,
-  onFail: () => void,
-): () => void {
-  const url = `/api/cctv/hls/stream.m3u8?src=${encodeURIComponent(src)}`;
-  let closed = false;
-  let destroy = () => {};
-
-  if (native) {
-    video.addEventListener("error", onFail);
-    video.src = url;
-    video.play().catch(() => {});
-    destroy = () => video.removeEventListener("error", onFail);
-  } else {
-    import("hls.js")
-      .then(({ default: Hls }) => {
-        if (closed) return;
-        if (!Hls.isSupported()) return onFail();
-        const hls = new Hls();
-        let recovered = false;
-        hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (!data.fatal) return;
-          // Galat media sering sementara; coba pulihkan sekali sebelum menyerah.
-          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
-            recovered = true;
-            hls.recoverMediaError();
-            return;
-          }
-          onFail();
-        });
-        hls.loadSource(url);
-        hls.attachMedia(video);
-        video.play().catch(() => {});
-        destroy = () => hls.destroy();
-      })
-      .catch(() => {
-        if (!closed) onFail();
-      });
-  }
-
-  return () => {
-    closed = true;
-    destroy();
-    video.removeAttribute("src");
-    video.load();
   };
 }
 
@@ -248,7 +199,10 @@ function Player({ camera, mode, remote, compact = false }: LivePlayerProps) {
     const close =
       transport === "webrtc"
         ? connectWebRtc(video, src, talkable, onFail, (sender) => (senderRef.current = sender))
-        : connectHls(video, src, transport === "hls-native", onFail);
+        : attachHls(video, `/api/cctv/hls/stream.m3u8?src=${encodeURIComponent(src)}`, {
+            native: transport === "hls-native",
+            onFail,
+          });
 
     return () => {
       done = true;
