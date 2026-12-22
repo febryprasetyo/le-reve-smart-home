@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Download, FileVideo, Pencil, Play, RefreshCw, Scissors, Trash2, X } from "lucide-react";
 import { EXPORT_NAME_MAX, mapExports, validateExportRange, type ExportItem } from "@/lib/cctv/export";
-import { wibDate, wibTime, wibToEpoch } from "@/lib/cctv/timeline";
+import { wibDate, wibTime, wibToEpoch, wibDateTime } from "@/lib/cctv/timeline";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { useNow } from "@/lib/format";
 import { Glass } from "../ui";
@@ -28,9 +28,6 @@ const errorText = "text-sm font-medium text-red-700 dark:text-red-400";
 const renameButtonId = (id: string) => `export-rename-${id}`;
 
 const fileUrl = (file: string) => `/api/cctv/frigate/exports/${encodeURIComponent(file)}`;
-
-const fmtWhen = (seconds: number) =>
-  `${new Date(seconds * 1000).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Jakarta" })} WIB`;
 
 /** Nilai input datetime-local dalam WIB, apa pun zona waktu browser. */
 const toInput = (param: string | null) =>
@@ -379,7 +376,7 @@ export function ExportTab({ status }: { status: CctvStatus }) {
                       <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
                       <p className="text-xs tabular-nums text-ink-muted">
                         {cameraLabel(item.camera)}
-                        {item.date !== null && ` · ${fmtWhen(item.date)}`}
+                        {item.date !== null && ` · ${wibDateTime(item.date)}`}
                       </p>
                       <p className="text-xs font-medium text-ink-soft">
                         {item.inProgress ? "Sedang diproses…" : "Selesai"}

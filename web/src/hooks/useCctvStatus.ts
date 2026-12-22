@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { holdFrigate } from "@/lib/cctv/mode";
 import type { CctvStatus } from "@/lib/cctv/types";
 
 const REFRESH_MS = 30_000;
@@ -9,6 +10,7 @@ export function useCctvStatus(): { status: CctvStatus | null; error: boolean; re
   const [status, setStatus] = useState<CctvStatus | null>(null);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
+  const held = useRef<{ status: CctvStatus | null; misses: number }>({ status: null, misses: 0 });
 
   useEffect(() => {
     let alive = true;
@@ -20,7 +22,8 @@ export function useCctvStatus(): { status: CctvStatus | null; error: boolean; re
         })
         .then((s) => {
           if (!alive) return;
-          setStatus(s);
+          held.current = holdFrigate(held.current, s);
+          setStatus(held.current.status);
           setError(false);
         })
         .catch(() => alive && setError(true));

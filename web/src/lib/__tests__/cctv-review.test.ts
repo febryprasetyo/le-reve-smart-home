@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { GET as assetGet } from "@/app/api/cctv/events/[id]/[asset]/route";
 import { DELETE as deleteEvent } from "@/app/api/cctv/events/[id]/route";
 import { POST as viewedPost } from "@/app/api/cctv/review/viewed/route";
 import { mapReview } from "@/lib/cctv/review";
@@ -170,6 +171,85 @@ describe("route review CCTV", () => {
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "Data tidak ditemukan di Frigate" });
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("hapus tanpa kata sandi admin → 503", async () => {
+    delete process.env.DASHBOARD_PASSWORD;
+    const spy = vi.spyOn(globalThis, "fetch");
+    const res = await remove("1766400000.1-abc", false);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Kata sandi admin belum diatur" });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  const asset = (id: string, name: string, headers?: Record<string, string>) =>
+    assetGet(new NextRequest(`http://localhost:3000/api/cctv/events/${id}/${name}`, { headers }), {
+      params: Promise.resolve({ id, asset: name }),
+    });
+
+  /** Frigate tiruan: event milik `camera`, aset dijawab oleh `reply`. */
+  const mockAsset = (camera: string, reply: () => Response) =>
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).endsWith("1766400000.1-abc") ? Response.json({ camera }) : reply(),
+    );
+
+  it("aset kamera tak terdaftar → 404 tanpa mengambil aset", async () => {
+    const spy = mockAsset("garasi", () => new Response("bocor"));
+    const res = await asset("1766400000.1-abc", "clip.mp4");
+    expect(res.status).toBe(404);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("aset meneruskan Range dan 206 beserta header media, tanpa cache", async () => {
+    const spy = mockAsset(
+      "carport",
+      () =>
+        new Response("ab", {
+          status: 206,
+          headers: {
+            "Content-Type": "video/mp4",
+            "Content-Length": "2",
+            "Content-Range": "bytes 0-1/10",
+            "Accept-Ranges": "bytes",
+            "X-Internal": "192.168.1.20",
+          },
+        }),
+    );
+    const res = await asset("1766400000.1-abc", "clip.mp4", { Range: "bytes=0-1" });
+    expect(res.status).toBe(206);
+    expect(String(spy.mock.calls[1][0])).toBe("http://192.168.1.20:5000/api/events/1766400000.1-abc/clip.mp4");
+    expect(new Headers(spy.mock.calls[1][1]?.headers).get("Range")).toBe("bytes=0-1");
+    expect(res.headers.get("Content-Type")).toBe("video/mp4");
+    expect(res.headers.get("Content-Length")).toBe("2");
+    expect(res.headers.get("Content-Range")).toBe("bytes 0-1/10");
+    expect(res.headers.get("Accept-Ranges")).toBe("bytes");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(res.headers.get("X-Internal")).toBeNull();
+    expect(await res.text()).toBe("ab");
+  });
+
+  it.each(["snapshot.jpg", "thumbnail.jpg"])("aset %s diteruskan", async (name) => {
+    mockAsset("carport", () => new Response("jpg", { headers: { "Content-Type": "image/jpeg" } }));
+    const res = await asset("1766400000.1-abc", name);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("aset menolak id atau jenis tak sah", async () => {
+    const spy = vi.spyOn(globalThis, "fetch");
+    expect((await asset("..", "clip.mp4")).status).toBe(400);
+    expect((await asset("1766400000.1-abc", "config.yml")).status).toBe(400);
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [404, 404],
+    [500, 502],
+  ])("aset: status Frigate %i menjadi %i tanpa detail internal", async (upstream, status) => {
+    mockAsset("carport", () => new Response("trace 192.168.1.20", { status: upstream }));
+    const res = await asset("1766400000.1-abc", "clip.mp4");
+    expect(res.status).toBe(status);
+    expect(await res.text()).not.toContain("192.168");
   });
 
   it("hapus menolak id tak sah", async () => {

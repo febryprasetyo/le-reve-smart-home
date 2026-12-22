@@ -19,30 +19,37 @@ function useStats(version: string | null): Result {
   const [result, setResult] = useState<Result>({ stats: null, error: null });
 
   useEffect(() => {
-    const controller = new AbortController();
+    let disposed = false;
+    let current: AbortController | null = null;
     let loading = false;
     const load = async () => {
       // Muatan yang masih berjalan tidak ditumpuk, jadi respons lama tidak bisa menimpa yang baru.
       if (loading || document.hidden) return;
       loading = true;
+      // Tanpa AbortSignal.any/timeout: belum ada di Safari lama.
+      const controller = new AbortController();
+      current = controller;
+      const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
       try {
         const res = await fetch("/api/cctv/frigate/api/stats", {
           cache: "no-store",
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(TIMEOUT_MS)]),
+          signal: controller.signal,
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const stats = mapStats(await res.json(), version);
-        if (!controller.signal.aborted) setResult({ stats, error: null });
+        if (!disposed) setResult({ stats, error: null });
       } catch {
-        if (!controller.signal.aborted) setResult((r) => ({ stats: r.stats, error: "Gagal memuat status sistem" }));
+        if (!disposed) setResult((r) => ({ stats: r.stats, error: "Gagal memuat status sistem" }));
       } finally {
+        clearTimeout(timeout);
         loading = false;
       }
     };
     void load();
     const timer = setInterval(() => void load(), POLL_MS);
     return () => {
-      controller.abort();
+      disposed = true;
+      current?.abort();
       clearInterval(timer);
     };
   }, [version]);

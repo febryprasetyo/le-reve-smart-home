@@ -17,8 +17,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
-import { mapReview, REVIEW_CHANGED } from "@/lib/cctv/review";
-import type { CctvStatus } from "@/lib/cctv/types";
+import { mapReview, REVIEW_CHANGED, type ReviewItem } from "@/lib/cctv/review";
+import { camerasFromDevices } from "@/lib/cctv/cameras";
+import type { DeviceItem } from "@/lib/config-schema";
 
 /** Tutup menu saat klik di luar atau tekan Escape (fokus kembali ke tombol pemicu). */
 function useDismiss(open: boolean, close: () => void) {
@@ -73,8 +74,8 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-/** Peringatan Frigate yang belum dilihat; kosong bila mode bukan "frigate". */
-function useCctvAlerts(enabled: boolean): Notice[] {
+/** Peringatan Frigate yang belum dilihat; kosong bila permintaan gagal. */
+function useCctvAlerts(enabled: boolean, devices: DeviceItem[] | undefined): Notice[] {
   const [notices, setNotices] = useState<Notice[]>([]);
 
   useEffect(() => {
@@ -84,29 +85,27 @@ function useCctvAlerts(enabled: boolean): Notice[] {
     const load = async () => {
       if (document.hidden) return;
       const request = ++latest;
+      let items: ReviewItem[] = [];
       try {
-        const status = (await getJson("/api/cctv/status")) as CctvStatus;
-        const items =
-          status.mode === "frigate"
-            ? mapReview(await getJson("/api/cctv/frigate/api/review?reviewed=0&severity=alert&limit=20"))
-            : [];
-        const now = Date.now();
-        // Respons lama tidak boleh menimpa yang lebih baru.
-        if (!alive || request !== latest) return;
-        setNotices(
-          items.map((item) => ({
-            id: `cctv-${item.id}`,
-            icon: ScanEye,
-            tone: "text-red-700 bg-red-500/15",
-            title: `Peringatan di ${status.cameras.find((c) => c.frigate === item.camera)?.label ?? item.camera}`,
-            body: item.labels.join(", ") || "Gerakan",
-            minutesAgo: Math.max(0, Math.round((now - item.start * 1000) / 60_000)),
-            href: "/cctv?tab=review",
-          })),
-        );
+        items = mapReview(await getJson("/api/cctv/frigate/api/review?reviewed=0&severity=alert&limit=20"));
       } catch {
-        // Gagal sementara: daftar terakhir dipertahankan.
+        // Frigate tidak terjangkau: tidak ada peringatan.
       }
+      // Respons lama tidak boleh menimpa yang lebih baru.
+      if (!alive || request !== latest) return;
+      const cameras = camerasFromDevices(devices ?? []);
+      const now = Date.now();
+      setNotices(
+        items.map((item) => ({
+          id: `cctv-${item.id}`,
+          icon: ScanEye,
+          tone: "text-red-700 bg-red-500/15",
+          title: `Peringatan di ${cameras.find((c) => c.frigate === item.camera)?.label ?? item.camera}`,
+          body: item.labels.join(", ") || "Gerakan",
+          minutesAgo: Math.max(0, Math.round((now - item.start * 1000) / 60_000)),
+          href: "/cctv?tab=review",
+        })),
+      );
     };
     void load();
     const timer = setInterval(load, CCTV_REFRESH_MS);
@@ -118,7 +117,7 @@ function useCctvAlerts(enabled: boolean): Notice[] {
       window.removeEventListener(REVIEW_CHANGED, load);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [enabled]);
+  }, [enabled, devices]);
 
   return enabled ? notices : [];
 }
@@ -145,7 +144,10 @@ export function NotificationMenu({ haError }: { haError: string | null }) {
   const { rootRef, buttonRef } = useDismiss(open, () => setOpen(false));
   const panelId = useId();
   const { config } = useConfig();
-  const alerts = useCctvAlerts(Boolean(config?.frigateConfigured && config.modules.frigateEvents));
+  const alerts = useCctvAlerts(
+    Boolean(config?.frigateConfigured && config.modules.frigateEvents),
+    config?.devices,
+  );
 
   const notices: Notice[] = [
     ...(haError

@@ -15,6 +15,7 @@ import {
   wibDate,
   wibTime,
   wibToEpoch,
+  wibDateTime,
 } from "@/lib/cctv/timeline";
 
 describe("waktu WIB", () => {
@@ -129,5 +130,12 @@ describe("event, gerakan, retensi", () => {
     expect(retentionDays(cfg({ retain: { days: 0 } }), "carport")).toBe(7);
     expect(retentionDays(cfg({}), "carport")).toBe(7);
     expect(retentionDays(null, "carport")).toBe(7);
+  });
+});
+
+describe("wibDateTime", () => {
+  it("selalu WIB apa pun zona waktu mesin", () => {
+    const text = wibDateTime(Date.parse("2026-12-22T23:30:00Z") / 1000);
+    expect(text).toMatch(/^23 Des 2026.*06[.:]30[.:]00 WIB$/);
   });
 });

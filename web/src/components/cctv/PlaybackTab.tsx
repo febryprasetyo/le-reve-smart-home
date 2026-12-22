@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { RefreshCw, Scissors, SkipBack, SkipForward } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
+import { validateExportRange } from "@/lib/cctv/export";
 import { mapReview, type ReviewItem } from "@/lib/cctv/review";
 import {
   adjacentEvent,
@@ -31,7 +32,6 @@ import { Timeline } from "./Timeline";
 const RATES = [0.5, 1, 2, 4, 8];
 const MOTION_BUCKETS = 288;
 const MOTION_SCALE_SEC = 300;
-const EXPORT_MAX_SEC = 3600;
 
 const chip = (active: boolean) =>
   `min-h-11 shrink-0 rounded-full px-4 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -188,16 +188,8 @@ function DayView({ camera, cameraLabel, date, withEvents }: DayViewProps) {
   const next = adjacentEvent(starts, playing ? position : range.start - 1, 1);
 
   const selection = from !== null && to !== null && to > from ? { start: from, end: to } : null;
-  const exportError =
-    from === null || to === null
-      ? null
-      : to <= from
-        ? "Waktu selesai harus setelah waktu mulai"
-        : to - from > EXPORT_MAX_SEC
-          ? "Rentang ekspor maksimal 60 menit"
-          : from >= nowSec
-            ? "Waktu mulai belum terjadi"
-            : null;
+  const checked = from === null || to === null ? null : validateExportRange({ start: from, end: to, now: nowSec, running: 0 });
+  const exportError = checked && !checked.ok ? checked.error : null;
 
   const exportRange = () => {
     if (!selection || exportError) return;
@@ -205,7 +197,7 @@ function DayView({ camera, cameraLabel, date, withEvents }: DayViewProps) {
       tab: "export",
       cam: camera,
       start: String(selection.start),
-      end: String(Math.min(selection.end, nowSec)),
+      end: String(selection.end),
     });
     router.push(`${pathname}?${params}`);
   };

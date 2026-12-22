@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Check, Download, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
 import { mapReview, REVIEW_CHANGED, type ReviewItem } from "@/lib/cctv/review";
+import { wibDateTime } from "@/lib/cctv/timeline";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { Glass } from "../ui";
 import { ConfirmDialog, Modal } from "./ConfirmDialog";
@@ -27,10 +28,7 @@ const LABELS: Record<string, string> = {
 const labelText = (item: ReviewItem) =>
   item.labels.map((l) => LABELS[l] ?? l).join(", ") || "Gerakan";
 
-const clipUrl = (eventId: string) => `/api/frigate/events/${encodeURIComponent(eventId)}/clip.mp4`;
-
-const fmtWhen = (seconds: number) =>
-  new Date(seconds * 1000).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "medium" });
+const clipUrl = (eventId: string) => `/api/cctv/events/${encodeURIComponent(eventId)}/clip.mp4`;
 
 const chip = (active: boolean) =>
   `min-h-11 shrink-0 rounded-full px-4 text-xs font-semibold transition ${
@@ -55,7 +53,7 @@ function ClipDialog({ item, camera, onClose }: { item: ReviewItem; camera: strin
           <h2 id={titleId} className="truncate text-base font-semibold text-ink">
             {labelText(item)} di {camera}
           </h2>
-          <p className="text-xs tabular-nums text-ink-muted">{fmtWhen(item.start)}</p>
+          <p className="text-xs tabular-nums text-ink-muted">{wibDateTime(item.start)}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Tutup pemutar klip" className={action}>
           <X className="size-5" aria-hidden />
@@ -284,7 +282,7 @@ function ReviewList({ status }: { status: CctvStatus }) {
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((item) => {
-            const name = `${labelText(item)} di ${cameraLabel(item.camera)}, ${fmtWhen(item.start)}`;
+            const name = `${labelText(item)} di ${cameraLabel(item.camera)}, ${wibDateTime(item.start)}`;
             const first = item.detections?.[0];
             return (
               <li key={item.id} className="rounded-2xl border border-stone-900/10 bg-chip">
@@ -295,7 +293,7 @@ function ReviewList({ status }: { status: CctvStatus }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">{labelText(item)}</p>
                     <p className="truncate text-xs tabular-nums text-ink-muted">
-                      {cameraLabel(item.camera)} · {fmtWhen(item.start)}
+                      {cameraLabel(item.camera)} · {wibDateTime(item.start)}
                     </p>
                     <p className="truncate text-xs text-ink-muted">
                       {item.viewed ? "Sudah dilihat" : "Belum dilihat"}

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { NextRequest } from "next/server";
+import { GET as proxyGet } from "@/app/api/cctv/frigate/[...path]/route";
 import { GET as hlsGet } from "@/app/api/cctv/hls/[...path]/route";
 import * as webrtc from "@/app/api/cctv/webrtc/route";
 import { saveSettings } from "@/lib/config-repo";
@@ -95,10 +96,12 @@ describe("route live CCTV", () => {
       expect(upstream).not.toHaveBeenCalled();
     });
 
-    it("400 bila body > 16 KB, kosong, atau bukan SDP", async () => {
+    it("400 bila body > 16 KB atau kosong, 415 bila bukan application/sdp", async () => {
       expect((await offer("carport", "a".repeat(16 * 1024 + 1))).status).toBe(400);
       expect((await offer("carport", "")).status).toBe(400);
-      expect((await offer("carport", "{}", { "Content-Type": "application/json" })).status).toBe(400);
+      for (const type of ["application/json", "text/plain"]) {
+        expect((await offer("carport", "{}", { "Content-Type": type })).status).toBe(415);
+      }
       expect(upstream).not.toHaveBeenCalled();
     });
 
@@ -112,8 +115,23 @@ describe("route live CCTV", () => {
       expect(bad.status).toBe(502);
       expect(await bad.text()).not.toContain("192.168");
       upstream.mockRejectedValueOnce(new Error("FRIGATE_DISABLED"));
-      expect((await offer("carport")).status).toBe(404);
+      const off = await offer("carport");
+      expect(off.status).toBe(503);
+      expect(await off.json()).toEqual({ error: "Frigate belum diatur di Pengaturan" });
     });
+  });
+
+  it("Frigate nonaktif → 503 seragam di proxy, hls, dan webrtc", async () => {
+    upstream.mockRejectedValue(new Error("FRIGATE_DISABLED"));
+    const proxy = await proxyGet(new NextRequest(`${BASE}/frigate/api/version`), {
+      params: Promise.resolve({ path: ["api", "version"] }),
+    });
+    for (const res of [proxy, await hls("stream.m3u8?src=carport")]) {
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "Frigate belum diatur di Pengaturan" });
+    }
+    saveSettings({ frigate: { enabled: false, url: "", defaultMode: "snapshot" } });
+    expect((await offer("carport")).status).toBe(503);
   });
 
   describe("hls", () => {

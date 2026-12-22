@@ -261,6 +261,17 @@ describe("route ekspor CCTV", () => {
     ]);
   });
 
+  it("hapus ekspor tanpa kata sandi admin → 503", async () => {
+    delete process.env.DASHBOARD_PASSWORD;
+    const spy = vi.spyOn(globalThis, "fetch");
+    const res = await deleteExport(new NextRequest("http://localhost:3000/api/cctv/exports/carport_abc", { method: "DELETE" }), {
+      params: Promise.resolve({ id: "carport_abc" }),
+    });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Kata sandi admin belum diatur" });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it("ekspor kamera tak terdaftar atau tak ada → 404 tanpa aksi", async () => {
     const spy = mockFrigate([{ id: "garasi_abc", camera: "garasi" }]);
     expect((await remove("garasi_abc")).status).toBe(404);

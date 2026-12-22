@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTalk, chooseLiveTransport, snapshotFileName, type LiveTransport } from "@/lib/cctv/live";
+import { canTalk, chooseLiveTransport, snapshotFileName, type LiveTransport, paginate } from "@/lib/cctv/live";
 
 const b = {
   remote: false,
@@ -44,5 +44,21 @@ describe("canTalk", () => {
 describe("snapshotFileName", () => {
   it("memakai waktu WIB", () => {
     expect(snapshotFileName("cam-1", new Date("2026-12-21T18:05:09Z"))).toBe("cam-1-20261222-010509.jpg");
+  });
+});
+
+describe("paginate", () => {
+  const cams = [1, 2, 3, 4, 5];
+
+  it("hanya N item per halaman", () => {
+    expect(paginate(cams, 4, 0)).toEqual({ items: [1, 2, 3, 4], page: 0, pages: 2 });
+    expect(paginate(cams, 4, 1)).toEqual({ items: [5], page: 1, pages: 2 });
+    expect(paginate(cams, 1, 2)).toEqual({ items: [3], page: 2, pages: 5 });
+  });
+
+  it("halaman di luar jangkauan dijepit", () => {
+    expect(paginate(cams, 4, 9)).toEqual({ items: [5], page: 1, pages: 2 });
+    expect(paginate(cams, 4, -1).page).toBe(0);
+    expect(paginate([], 4, 3)).toEqual({ items: [], page: 0, pages: 1 });
   });
 });

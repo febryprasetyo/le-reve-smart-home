@@ -32,3 +32,10 @@ export function snapshotFileName(id: string, at: Date): string {
   const wib = new Date(at.getTime() + 7 * 3_600_000).toISOString();
   return `${id}-${wib.slice(0, 10).replaceAll("-", "")}-${wib.slice(11, 19).replaceAll(":", "")}.jpg`;
 }
+
+/** Halaman berisi paling banyak `size` item; nomor halaman di luar jangkauan dijepit. */
+export function paginate<T>(all: T[], size: number, page: number): { items: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(all.length / size));
+  const current = Math.min(Math.max(page, 0), pages - 1);
+  return { items: all.slice(current * size, (current + 1) * size), page: current, pages };
+}

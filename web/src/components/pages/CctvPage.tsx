@@ -89,7 +89,8 @@ function RetryPanel({ text, onRetry }: { text: string; onRetry: () => void }) {
 }
 
 export function CctvPage() {
-  const { config } = useConfig();
+  const { config, loading, error: configError, refreshConfig } = useConfig();
+  const configFailed = !config && !loading && configError !== null;
   const { status, error, refresh } = useCctvStatus();
   const tab = useSearchParams().get("tab");
   const active = TABS.find((t) => t.key === tab)?.key ?? "live";
@@ -102,7 +103,9 @@ export function CctvPage() {
 
       {TABS.map(({ key }) => (
         <div key={key} id={panelId(key)} role="tabpanel" aria-labelledby={tabId(key)} hidden={key !== active}>
-          {key !== active ? null : !status ? (
+          {key !== active ? null : configFailed ? (
+            <RetryPanel text="Konfigurasi tidak dapat dimuat" onRetry={() => void refreshConfig()} />
+          ) : !status ? (
             error ? (
               <RetryPanel text="Status CCTV tidak dapat dimuat" onRetry={refresh} />
             ) : (

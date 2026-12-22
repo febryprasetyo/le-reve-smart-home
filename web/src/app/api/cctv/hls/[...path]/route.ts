@@ -1,5 +1,6 @@
-import { connection, NextResponse, type NextRequest } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { camerasFromDevices } from "@/lib/cctv/cameras";
+import { fail, frigateFailure } from "@/lib/cctv/upstream";
 import { getAdminConfig } from "@/lib/config-repo";
 import { frigateRequest } from "@/lib/frigate-server";
 
@@ -8,16 +9,12 @@ const SESSION_ID = /^[A-Za-z0-9]{1,32}$/;
 const SEGMENT_NUMBER = /^\d{1,12}$/;
 const TIMEOUT_MS = 30_000;
 
-function fail(status: number, error: string) {
-  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
-
 /** Jalur go2rtc untuk permintaan HLS; null bila tidak diizinkan. */
 function upstreamPath(path: string, params: URLSearchParams): string | null {
   if (path === "stream.m3u8") {
     const src = params.get("src");
     const known = camerasFromDevices(getAdminConfig().devices).some((c) => c.frigate && c.frigate === src);
-    return known ? `/api/go2rtc/api/stream.m3u8?src=${src}&mp4` : null;
+    return known ? `/api/go2rtc/api/stream.m3u8?src=${encodeURIComponent(src ?? "")}&mp4` : null;
   }
   if (!SESSION_FILES.has(path)) return null;
   const id = params.get("id") ?? "";
@@ -49,10 +46,6 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/cctv/hls/[..
     return new Response(upstream.body, { headers });
   } catch (err) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
-    if (err instanceof Error && err.message === "FRIGATE_DISABLED") {
-      return fail(404, "Frigate belum diaktifkan");
-    }
-    // Pesan tetap: error fetch bisa memuat alamat internal.
-    return fail(502, "Gagal menghubungi Frigate");
+    return frigateFailure(err);
   }
 }

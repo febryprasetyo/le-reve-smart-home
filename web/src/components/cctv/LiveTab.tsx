@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Expand, Video } from "lucide-react";
+import { paginate } from "@/lib/cctv/live";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { Glass } from "../ui";
 import { LivePlayer } from "./LivePlayer";
@@ -14,6 +15,8 @@ const GRID_KEY = "lereve-cctv-grid";
 const GRID_COLUMNS = { 1: "grid-cols-1", 4: "grid-cols-1 sm:grid-cols-2", 9: "grid-cols-1 sm:grid-cols-3" };
 type GridSize = keyof typeof GRID_COLUMNS;
 const GRID_SIZES: GridSize[] = [1, 4, 9];
+const pageButton =
+  "min-h-11 rounded-full bg-chip px-4 text-sm font-semibold text-ink transition enabled:hover:bg-track disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Hanya dipanggil di browser: tab ini baru dirender setelah status dimuat. */
 function readGrid(): GridSize {
@@ -28,7 +31,10 @@ function readGrid(): GridSize {
 export function LiveTab({ status }: { status: CctvStatus }) {
   const [grid, setGrid] = useState<GridSize>(readGrid);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
   const { cameras, mode, remote } = status;
+  // Hanya kamera di halaman ini yang dipasang, jadi paling banyak `grid` stream berjalan.
+  const view = paginate(cameras, grid, page);
   const selected = cameras.find((c) => c.id === selectedId);
   const lastSelected = useRef<string | null>(null);
 
@@ -42,6 +48,8 @@ export function LiveTab({ status }: { status: CctvStatus }) {
   }, [selectedId]);
 
   const chooseGrid = (size: GridSize) => {
+    // Kamera pertama yang sedang terlihat tetap ada di halaman baru.
+    setPage(Math.floor((view.page * grid) / size));
     setGrid(size);
     try {
       localStorage.setItem(GRID_KEY, String(size));
@@ -101,7 +109,7 @@ export function LiveTab({ status }: { status: CctvStatus }) {
             ))}
           </div>
           <ul className={`grid gap-3 ${GRID_COLUMNS[grid]}`}>
-            {cameras.map((camera) => (
+            {view.items.map((camera) => (
               <li
                 key={camera.id}
                 // Klik pada gambar memperbesar; tombol di dalam player tetap bekerja sendiri.
@@ -124,6 +132,19 @@ export function LiveTab({ status }: { status: CctvStatus }) {
               </li>
             ))}
           </ul>
+          {view.pages > 1 && (
+            <nav aria-label="Halaman kamera" className="flex items-center justify-center gap-3">
+              <button type="button" disabled={view.page === 0} onClick={() => setPage(view.page - 1)} className={pageButton}>
+                Sebelumnya
+              </button>
+              <p role="status" className="text-sm tabular-nums text-ink-muted">
+                Halaman {view.page + 1} dari {view.pages}
+              </p>
+              <button type="button" disabled={view.page === view.pages - 1} onClick={() => setPage(view.page + 1)} className={pageButton}>
+                Berikutnya
+              </button>
+            </nav>
+          )}
         </>
       )}
     </div>

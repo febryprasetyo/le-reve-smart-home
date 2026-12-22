@@ -20,6 +20,10 @@ export const wibDate = (seconds: number) => wibIso(seconds).slice(0, 10);
 /** "HH:mm:ss" di WIB. */
 export const wibTime = (seconds: number) => wibIso(seconds).slice(11, 19);
 
+/** Tanggal dan jam lengkap untuk ditampilkan, selalu WIB apa pun zona waktu browser. */
+export const wibDateTime = (seconds: number) =>
+  `${new Date(seconds * 1000).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Jakarta" })} WIB`;
+
 /** `time` berbentuk "HH:mm" atau "HH:mm:ss"; null bila tidak sah. */
 export function wibToEpoch(date: string, time: string): number | null {
   const full = time.length === 5 ? `${time}:00` : time;

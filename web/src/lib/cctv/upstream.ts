@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAdminConfig } from "@/lib/config-repo";
 import { frigateRequest } from "@/lib/frigate-server";
+import { getAdminCookieValue, isAdminAuthConfigured, verifyAdminToken } from "@/lib/settings-auth";
 import { camerasFromDevices } from "./cameras";
 
 const TIMEOUT_MS = 8000;
@@ -10,11 +11,18 @@ export function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-function failure(err: unknown) {
+/** Frigate belum diatur → 503; selain itu 502. Pesan tetap: error fetch bisa memuat alamat internal. */
+export function frigateFailure(err: unknown) {
   if (err instanceof Error && err.message === "FRIGATE_DISABLED") {
-    return fail(503, "Frigate belum diaktifkan");
+    return fail(503, "Frigate belum diatur di Pengaturan");
   }
   return fail(502, "Gagal menghubungi Frigate");
+}
+
+/** Null bila pengguna admin; 503 bila kata sandi admin belum ada, 403 bila masih terkunci. */
+export function requireCctvAdmin(req: Request): NextResponse | null {
+  if (!isAdminAuthConfigured()) return fail(503, "Kata sandi admin belum diatur");
+  return verifyAdminToken(getAdminCookieValue(req)) ? null : fail(403, "Buka kunci Pengaturan untuk menghapus");
 }
 
 export function isRegisteredCamera(name: unknown): boolean {
@@ -35,7 +43,7 @@ export async function rejectForeignEvent(id: string): Promise<NextResponse | nul
     const event = (await upstream.json()) as { camera?: unknown } | null;
     return isRegisteredCamera(event?.camera) ? null : fail(404, NOT_FOUND);
   } catch (err) {
-    return failure(err);
+    return frigateFailure(err);
   }
 }
 
@@ -57,7 +65,7 @@ export async function fetchExports(): Promise<Record<string, unknown>[] | NextRe
     if (!Array.isArray(list)) return fail(502, "Gagal menghubungi Frigate");
     return list.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
   } catch (err) {
-    return failure(err);
+    return frigateFailure(err);
   }
 }
 
@@ -84,6 +92,6 @@ export async function frigateAction(
     if (!upstream.ok) return fail(502, "Gagal menghubungi Frigate");
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
-    return failure(err);
+    return frigateFailure(err);
   }
 }

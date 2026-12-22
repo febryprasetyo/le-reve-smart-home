@@ -139,7 +139,7 @@ Semua tab sudah lolos uji otomatis (vitest, tsc, eslint) dan uji keamanan `curl`
 2. **WebRTC di LAN.** Buka dashboard lewat IP lokal. Video live sebaiknya tersambung lewat WebRTC dalam 2–3 detik. Kalau gagal, player turun ke HLS lalu ke snapshot; cek bahwa go2rtc aktif di Frigate (`/api/go2rtc/streams`).
 3. **HLS lewat domain di iPhone.** Buka lewat domain Cloudflare di Safari iPhone, login, lalu cek live (HLS native), Playback (timeline, lompat ke event, kecepatan), dan unduh ekspor. Pastikan video tidak memaksa layar penuh.
 4. **Review dan ekspor.** Tandai alert sebagai dilihat (badge di header berkurang). Hapus satu event setelah membuka kunci Pengaturan. Buat ekspor 1–5 menit dari Playback lewat tombol "Ekspor rentang ini".
-5. **Saklar dan PTZ.** Daftarkan entity `switch.<kamera>_detect`, `_recordings`, `_snapshots`, dan `_audio` di Perangkat supaya saklar aktif. Untuk kamera PTZ:
+5. **Saklar dan PTZ.** Daftarkan entity `switch.<kamera>_detect`, `_recordings`, `_snapshots`, dan `_motion` di Perangkat supaya saklar aktif. Untuk kamera PTZ:
    - tahan tombol arah, lalu lepas: kamera harus berhenti;
    - tutup tab saat tombol masih ditahan: kamera juga harus berhenti;
    - cek bahwa preset muncul (diambil dari `api/<kamera>/ptz/info`).

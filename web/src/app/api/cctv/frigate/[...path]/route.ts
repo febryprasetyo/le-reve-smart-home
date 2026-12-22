@@ -2,15 +2,12 @@ import { connection, NextResponse, type NextRequest } from "next/server";
 import { isAllowedFrigatePath, scopeFrigateQuery } from "@/lib/cctv/allowlist";
 import { camerasFromDevices } from "@/lib/cctv/cameras";
 import { isRedactedFrigatePath, redactFrigateJson } from "@/lib/cctv/redact";
+import { fail, frigateFailure } from "@/lib/cctv/upstream";
 import { getAdminConfig } from "@/lib/config-repo";
 import { frigateRequest } from "@/lib/frigate-server";
 
 const FORWARDED_HEADERS = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"];
 const TIMEOUT_MS = 30_000;
-
-function fail(status: number, error: string) {
-  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/cctv/frigate/[...path]">) {
   await connection();
@@ -62,10 +59,6 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/cctv/frigate
     return new Response(upstream.body, { status: upstream.status, headers: out });
   } catch (err) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
-    if (err instanceof Error && err.message === "FRIGATE_DISABLED") {
-      return fail(404, "Frigate belum diaktifkan");
-    }
-    // Pesan tetap: error fetch bisa memuat alamat internal.
-    return fail(502, "Gagal menghubungi Frigate");
+    return frigateFailure(err);
   }
 }

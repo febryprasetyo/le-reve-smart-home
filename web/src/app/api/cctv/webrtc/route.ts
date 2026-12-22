@@ -1,16 +1,12 @@
-import { connection, NextResponse, type NextRequest } from "next/server";
+import { connection, type NextRequest } from "next/server";
 import { isLocalRequest } from "@/lib/auth";
 import { camerasFromDevices } from "@/lib/cctv/cameras";
+import { fail, frigateFailure } from "@/lib/cctv/upstream";
 import { getAdminConfig, getFrigateConnectionConfig } from "@/lib/config-repo";
 import { frigateRequest } from "@/lib/frigate-server";
 
 const MAX_SDP_BYTES = 16 * 1024;
-const SDP_TYPES = new Set(["application/sdp", "text/plain"]);
 const TIMEOUT_MS = 10_000;
-
-function fail(status: number, error: string) {
-  return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
-}
 
 /** Membaca body dengan batas ukuran; null bila melebihi batas. */
 async function readLimited(req: NextRequest, max: number): Promise<string | null> {
@@ -37,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   // Media WebRTC tidak lewat tunnel; jarak jauh memakai HLS.
   if (!isLocalRequest(req.headers)) return fail(403, "WebRTC hanya untuk jaringan lokal");
-  if (!getFrigateConnectionConfig()) return fail(404, "Frigate belum diaktifkan");
+  if (!getFrigateConnectionConfig()) return frigateFailure(new Error("FRIGATE_DISABLED"));
 
   const src = req.nextUrl.searchParams.get("src") ?? "";
   if (!camerasFromDevices(getAdminConfig().devices).some((c) => c.frigate === src)) {
@@ -45,7 +41,8 @@ export async function POST(req: NextRequest) {
   }
 
   const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
-  if (!SDP_TYPES.has(type)) return fail(400, "Offer harus berupa SDP");
+  // Hanya application/sdp: text/plain bisa dikirim lintas situs tanpa preflight.
+  if (type !== "application/sdp") return fail(415, "Content-Type harus application/sdp");
   const offer = await readLimited(req, MAX_SDP_BYTES);
   if (!offer) return fail(400, "Offer SDP kosong atau terlalu besar");
 
@@ -64,10 +61,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     if (req.signal.aborted) return new Response(null, { status: 499 });
-    if (err instanceof Error && err.message === "FRIGATE_DISABLED") {
-      return fail(404, "Frigate belum diaktifkan");
-    }
-    // Pesan tetap: error fetch bisa memuat alamat internal.
-    return fail(502, "Gagal menghubungi Frigate");
+    return frigateFailure(err);
   }
 }
