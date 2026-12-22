@@ -43,6 +43,12 @@ describe("redactFrigateJson", () => {
       service: { uptime: 1 },
     });
   });
+  it("bentuk tak terduga menjadi kosong", () => {
+    const leak = { url: "rtsp://u:p@h/s" };
+    expect(redactFrigateJson("api/exports", leak, cams)).toEqual([]);
+    expect(redactFrigateJson("api/stats", [leak], cams)).toEqual({});
+    expect(redactFrigateJson("api/stats", "rtsp://u:p@h/s", cams)).toEqual({});
+  });
   it("daftar ekspor hanya kamera terdaftar", () =>
     expect(redactFrigateJson("api/exports", [{ camera: "carport" }, { camera: "garasi" }], cams)).toEqual([
       { camera: "carport" },

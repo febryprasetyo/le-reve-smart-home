@@ -27,8 +27,13 @@ export function isAllowedFrigatePath(segments: string[], cameras: string[]): boo
     if (n === 3) return c === "latest.jpg" || c === "recordings";
     return n === 4 && c === "recordings" && d === "summary";
   }
-  if (a === "exports") return n === 2 && EXPORT_FILE.test(b);
-  if (a === "clips") return n === 3 && b === "review";
+  // Nama berkas diawali nama kamera; untuk thumbnail, "-" tidak sah di nama kamera.
+  if (a === "exports") {
+    return n === 2 && EXPORT_FILE.test(b) && cameras.some((cam) => b.startsWith(`${cam}_`));
+  }
+  if (a === "clips") {
+    return n === 3 && b === "review" && cameras.some((cam) => c.startsWith(`thumb-${cam}-`));
+  }
   if (a === "vod") {
     return (
       n === 7 &&

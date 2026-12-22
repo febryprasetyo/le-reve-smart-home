@@ -89,6 +89,43 @@ describe("route CCTV", () => {
     expect(await res.text()).not.toContain("192.168");
   });
 
+  it("menyaring api/config", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        go2rtc: { streams: { carport: ["rtsp://u:p@10.0.0.2/s"] } },
+        cameras: {
+          carport: { ffmpeg: { inputs: [{ path: "rtsp://u:p@10.0.0.2/s" }] }, record: { enabled: true } },
+          garasi: { record: { enabled: true } },
+        },
+      }),
+    );
+    const res = await proxy("api/config");
+    expect(await res.json()).toEqual({ cameras: { carport: { record: { enabled: true } } } });
+  });
+
+  it.each([401, 403])("status upstream %i menjadi 502", async (status) => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("no", { status }));
+    const res = await proxy("api/version");
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "Gagal menghubungi Frigate" });
+  });
+
+  it.each([
+    ["0.16.0-abc", "0.16.0-abc"],
+    ['{"version":"0.16.0"}', "0.16.0"],
+    ["<html>login</html>", null],
+    ["x".repeat(33), null],
+    ['{"message":"ok"}', null],
+  ])("status membaca versi %s", async (raw, version) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+      String(input).endsWith("/api/version") ? new Response(raw) : Response.json({}),
+    );
+    const res = await statusGet(new NextRequest(`${BASE}/status`, { headers: { host: "localhost" } }));
+    const body = await res.json();
+    expect(body.version).toBe(version);
+    expect(body.mode === "frigate").toBe(version !== null);
+  });
+
   it("status mode frigate membaca ptz, audio, dan online", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);

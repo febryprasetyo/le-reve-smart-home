@@ -13,11 +13,33 @@ type FrigateCameraConfig = { onvif?: { host?: string }; audio?: { enabled?: bool
 type FrigateConfigBody = { cameras?: Record<string, FrigateCameraConfig> };
 type FrigateStatsBody = { cameras?: Record<string, { camera_fps?: number }> };
 
+const VERSION_REGEX = /^[\w.\-+]{1,32}$/;
+
+/** Halaman login atau respons lain yang bukan versi dianggap Frigate tidak terjangkau. */
+function parseVersion(raw: string): string | null {
+  let value: unknown = raw.trim();
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "string") value = parsed;
+    else if (typeof parsed === "object" && parsed !== null) value = (parsed as { version?: unknown }).version;
+  } catch {
+    // Teks polos.
+  }
+  return typeof value === "string" && VERSION_REGEX.test(value) ? value : null;
+}
+
+function probe(path: string): Promise<Response> {
+  // Sinyal ini juga membatasi pembacaan body.
+  return frigateRequest(path, {
+    timeoutMs: PROBE_TIMEOUT_MS,
+    signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+  });
+}
+
 async function readVersion(): Promise<string | null> {
   try {
-    const res = await frigateRequest("/api/version", { timeoutMs: PROBE_TIMEOUT_MS });
-    if (!res.ok) return null;
-    return (await res.text()).trim().replace(/^"|"$/g, "");
+    const res = await probe("/api/version");
+    return res.ok ? parseVersion(await res.text()) : null;
   } catch {
     return null;
   }
@@ -26,7 +48,7 @@ async function readVersion(): Promise<string | null> {
 /** null bila gagal: status tetap dikirim dengan nilai default. */
 async function readJson<T>(path: string): Promise<T | null> {
   try {
-    const res = await frigateRequest(path, { timeoutMs: PROBE_TIMEOUT_MS });
+    const res = await probe(path);
     return res.ok ? ((await res.json()) as T) : null;
   } catch {
     return null;

@@ -7,9 +7,7 @@ import { frigateRequest } from "@/lib/frigate-server";
 
 const FORWARDED_HEADERS = ["Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"];
 const REDACTED_PATHS = new Set(["api/config", "api/stats", "api/exports"]);
-// Batas waktu ikut membatasi lamanya streaming body, jadi media diberi waktu jauh lebih panjang.
-const API_TIMEOUT_MS = 30_000;
-const MEDIA_TIMEOUT_MS = 10 * 60_000;
+const TIMEOUT_MS = 30_000;
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -32,13 +30,20 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/cctv/frigate
   const range = req.headers.get("Range");
   if (range) headers.set("Range", range);
 
+  // JSON yang disaring dibaca utuh di server, jadi pembacaan body-nya ikut dibatasi.
+  const signal = REDACTED_PATHS.has(path)
+    ? AbortSignal.any([req.signal, AbortSignal.timeout(TIMEOUT_MS)])
+    : req.signal;
+
   try {
     const upstream = await frigateRequest(`/${path}${query}`, {
       headers,
-      signal: req.signal,
-      timeoutMs: segments[0] === "api" ? API_TIMEOUT_MS : MEDIA_TIMEOUT_MS,
+      signal,
+      timeoutMs: TIMEOUT_MS,
     });
     // Body error dari Frigate tidak diteruskan: bisa memuat detail internal.
+    // 401/403 dari Frigate bukan soal sesi pengguna dasbor.
+    if (upstream.status === 401 || upstream.status === 403) return fail(502, "Gagal menghubungi Frigate");
     if (!upstream.ok) return fail(upstream.status, `Frigate mengembalikan status ${upstream.status}`);
 
     if (REDACTED_PATHS.has(path)) {

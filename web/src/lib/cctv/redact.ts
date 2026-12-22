@@ -40,10 +40,12 @@ export function redactFrigateJson(path: string, body: unknown, cameras: string[]
       ),
     };
   }
-  if (path === "api/stats" && isObject(body)) {
-    return scrub({ ...body, cameras: pickCameras(body.cameras, cameras) });
+  // Bentuk tak terduga tidak pernah diteruskan mentah.
+  if (path === "api/stats") {
+    return isObject(body) ? scrub({ ...body, cameras: pickCameras(body.cameras, cameras) }) : {};
   }
-  if (path === "api/exports" && Array.isArray(body)) {
+  if (path === "api/exports") {
+    if (!Array.isArray(body)) return [];
     return scrub(body.filter((item) => isObject(item) && cameras.includes(String(item.camera))));
   }
   return body;

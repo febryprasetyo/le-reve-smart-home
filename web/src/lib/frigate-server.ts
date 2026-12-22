@@ -96,7 +96,11 @@ function getValidatedFrigateTarget() {
   };
 }
 
-/** Permintaan ke Frigate memakai target tervalidasi; `path` diawali "/". */
+/**
+ * Permintaan ke Frigate memakai target tervalidasi; `path` diawali "/".
+ * `timeoutMs` hanya berlaku sampai header respons diterima, sehingga streaming body tidak terpotong.
+ * Pemanggil yang perlu membatasi pembacaan body memberikan `signal` sendiri.
+ */
 export async function frigateRequest(
   path: string,
   init: RequestInit & { timeoutMs?: number } = {},
@@ -110,19 +114,27 @@ export async function frigateRequest(
   }
 
   const { timeoutMs = DEFAULT_TIMEOUT_MS, signal, headers, ...rest } = init;
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const merged = new Headers(headers);
   for (const [key, value] of Object.entries(buildFrigateAuthHeaders(target))) {
     merged.set(key, value);
   }
 
-  return fetch(`${target.url}${path}`, {
-    ...rest,
-    cache: "no-store",
-    redirect: "error",
-    signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
-    headers: merged,
-  });
+  const headerTimeout = new AbortController();
+  const timer = setTimeout(
+    () => headerTimeout.abort(new DOMException("Timeout menunggu Frigate", "TimeoutError")),
+    timeoutMs,
+  );
+  try {
+    return await fetch(`${target.url}${path}`, {
+      ...rest,
+      cache: "no-store",
+      redirect: "error",
+      signal: signal ? AbortSignal.any([signal, headerTimeout.signal]) : headerTimeout.signal,
+      headers: merged,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function testFrigateConnection(params: {

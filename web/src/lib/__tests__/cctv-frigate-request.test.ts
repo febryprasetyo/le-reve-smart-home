@@ -31,6 +31,24 @@ describe("frigateRequest", () => {
     await expect(frigateRequest("/api/version")).rejects.toThrow("FRIGATE_DISABLED");
   });
 
+  it("batas waktu hanya sampai header respons diterima", async () => {
+    saveSettings({
+      frigate: { enabled: true, url: "http://192.168.1.20:5000", defaultMode: "snapshot" },
+    });
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok"));
+    await frigateRequest("/api/version", { timeoutMs: 10 });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(spy.mock.calls[0][1]?.signal?.aborted).toBe(false);
+
+    spy.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    await expect(frigateRequest("/api/version", { timeoutMs: 10 })).rejects.toThrow("Timeout");
+  });
+
   it("mengirim ke target tervalidasi dengan auth dan tanpa redirect", async () => {
     saveSettings({
       frigate: { enabled: true, url: "http://192.168.1.20:5000", defaultMode: "snapshot" },

@@ -23,6 +23,10 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Aset statis (CSS/JS, gambar publik) tetap bisa dimuat, termasuk oleh halaman login.
-  matcher: ["/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico)$).*)"],
+  matcher: [
+    // Semua API wajib diperiksa, termasuk yang berakhiran ekstensi gambar (snapshot, thumbnail).
+    "/api/:path*",
+    // Aset statis (CSS/JS, gambar publik) tetap bisa dimuat, termasuk oleh halaman login.
+    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:png|jpg|jpeg|webp|svg|ico)$).*)",
+  ],
 };

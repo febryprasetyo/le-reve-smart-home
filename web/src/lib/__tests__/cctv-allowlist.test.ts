@@ -46,6 +46,21 @@ describe("isAllowedFrigatePath", () => {
   });
 });
 
+describe("berkas ekspor dan thumbnail", () => {
+  const allowed = (p: string, c: string[]) => isAllowedFrigatePath(p.split("/"), c);
+  it("wajib berawalan kamera terdaftar", () => {
+    for (const p of ["exports/garage_x.mp4", "exports/carport.mp4", "exports/carportx_1.mp4"])
+      expect(allowed(p, cams), p).toBe(false);
+    for (const p of ["clips/review/thumb-garage-1-a.webp", "clips/review/thumb-carport_2-1-a.webp", "clips/review/carport-1.webp"])
+      expect(allowed(p, cams), p).toBe(false);
+  });
+  it("nama kamera yang saling berawalan", () => {
+    expect(allowed("exports/front_door_x.mp4", ["front", "front_door"])).toBe(true);
+    expect(allowed("clips/review/thumb-front_door-1-a.webp", ["front"])).toBe(false);
+    expect(allowed("clips/review/thumb-front_door-1-a.webp", ["front", "front_door"])).toBe(true);
+  });
+});
+
 describe("scopeFrigateQuery", () => {
   const two = ["carport", "teras"];
   const get = (s: string, q: string) => scopeFrigateQuery(s.split("/"), q, two);
