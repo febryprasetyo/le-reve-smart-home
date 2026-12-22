@@ -130,3 +130,19 @@ Fase 1–3 memberi nilai terbesar; fase 4–7 bisa disusun ulang sesuai priorita
 3. Apakah ada MQTT broker (biasanya Mosquitto di HA)?
 4. Kamera mana yang punya audio, speaker (two-way talk), atau PTZ?
 5. Urutan prioritas setelah Live: Review, Playback, atau Kontrol?
+
+## Catatan uji di rumah
+
+Semua tab sudah lolos uji otomatis (vitest, tsc, eslint) dan uji keamanan `curl`. Yang belum pernah dicoba adalah koneksi ke Frigate dan Home Assistant sungguhan. Urutan uji yang disarankan:
+
+1. **Koneksi Frigate.** Isi URL Frigate di Pengaturan, lalu daftarkan kamera di Perangkat (jenis `camera`, isi `meta.frigateCamera` dengan nama kamera di Frigate). Buka `/cctv`: kamera harus muncul dengan status online, dan tab Sistem harus menampilkan versi, uptime, kecepatan detektor, dan penyimpanan.
+2. **WebRTC di LAN.** Buka dashboard lewat IP lokal. Video live sebaiknya tersambung lewat WebRTC dalam 2–3 detik. Kalau gagal, player turun ke HLS lalu ke snapshot; cek bahwa go2rtc aktif di Frigate (`/api/go2rtc/streams`).
+3. **HLS lewat domain di iPhone.** Buka lewat domain Cloudflare di Safari iPhone, login, lalu cek live (HLS native), Playback (timeline, lompat ke event, kecepatan), dan unduh ekspor. Pastikan video tidak memaksa layar penuh.
+4. **Review dan ekspor.** Tandai alert sebagai dilihat (badge di header berkurang). Hapus satu event setelah membuka kunci Pengaturan. Buat ekspor 1–5 menit dari Playback lewat tombol "Ekspor rentang ini".
+5. **Saklar dan PTZ.** Daftarkan entity `switch.<kamera>_detect`, `_recordings`, `_snapshots`, dan `_audio` di Perangkat supaya saklar aktif. Untuk kamera PTZ:
+   - tahan tombol arah, lalu lepas: kamera harus berhenti;
+   - tutup tab saat tombol masih ditahan: kamera juga harus berhenti;
+   - cek bahwa preset muncul (diambil dari `api/<kamera>/ptz/info`).
+6. **Bicara dua arah.** Hanya bisa di LAN lewat HTTPS (secure context) dengan WebRTC aktif. Kamera harus mendukung backchannel audio di go2rtc.
+
+Hal yang diketahui belum ada: dashboard tidak menghentikan gerak PTZ dari sisi server kalau koneksi browser putus total. Preset dan bentuk respons stats Frigate 0.16 juga belum dicocokkan dengan instance asli.
