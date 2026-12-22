@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useConfig } from "@/hooks/ConfigProvider";
 import { useCctvStatus } from "@/hooks/useCctvStatus";
@@ -84,6 +85,7 @@ function RetryPanel({ text, onRetry }: { text: string; onRetry: () => void }) {
 }
 
 export function CctvPage() {
+  const { config } = useConfig();
   const { status, error, refresh } = useCctvStatus();
   const tab = useSearchParams().get("tab");
   const active = TABS.find((t) => t.key === tab)?.key ?? "live";
@@ -103,8 +105,22 @@ export function CctvPage() {
               <p className="py-14 text-center text-sm text-ink-muted">Memuat kamera…</p>
             )
           ) : disabled.includes(key) ? (
-            // Satu probe gagal tidak memindahkan pengguna dari tabnya.
-            <RetryPanel text="Frigate terputus — mencoba lagi otomatis" onRetry={refresh} />
+            !config ? (
+              <p className="py-14 text-center text-sm text-ink-muted">Memuat kamera…</p>
+            ) : config.frigateConfigured ? (
+              // Satu probe gagal tidak memindahkan pengguna dari tabnya.
+              <RetryPanel text="Frigate terputus — mencoba lagi otomatis" onRetry={refresh} />
+            ) : (
+              <Glass className="py-14 text-center">
+                <p className="text-sm text-ink-muted">Frigate belum diatur di Pengaturan</p>
+                <Link
+                  href="/pengaturan"
+                  className="mt-4 inline-flex min-h-11 items-center rounded-full bg-amber-500 px-5 text-sm font-semibold text-white transition hover:bg-amber-600"
+                >
+                  Buka Pengaturan
+                </Link>
+              </Glass>
+            )
           ) : key === "live" ? (
             <div className="space-y-5">
               <LiveTab status={status} />
