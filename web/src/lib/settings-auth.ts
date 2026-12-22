@@ -1,6 +1,15 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { clientIp, isLocalRequest } from "./auth";
+import {
+  getEffectiveAuthSecret,
+  hasPasswordConfigured,
+  isEnvPasswordOverride,
+  MIN_AUTH_SECRET_LENGTH,
+  verifyEffectivePassword,
+} from "./auth-store";
+
+export { hasPasswordConfigured, isEnvPasswordOverride };
 
 export const ADMIN_COOKIE = "lereve_admin";
 export const ADMIN_TTL_MINUTES = 30;
@@ -11,16 +20,12 @@ const MAX_FAILS = 5;
 const WINDOW_MS = 15 * 60_000;
 const fails = new Map<string, { count: number; until: number }>();
 
-function getPassword(): string {
-  return process.env.DASHBOARD_PASSWORD ?? "";
-}
-
-function getSecret(): string {
-  return process.env.AUTH_SECRET ?? "";
-}
-
 export function isAdminAuthConfigured(): boolean {
-  return getPassword().length > 0 && getSecret().length >= 32;
+  try {
+    return hasPasswordConfigured() && getEffectiveAuthSecret().length >= MIN_AUTH_SECRET_LENGTH;
+  } catch {
+    return false;
+  }
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -31,12 +36,12 @@ function safeEqual(a: string, b: string): boolean {
 
 function signAdmin(exp: string): string {
   // Domain prefix separates lereve_admin signatures from lereve_session tokens.
-  return createHmac("sha256", getSecret()).update(`admin:${exp}`).digest("base64url");
+  return createHmac("sha256", getEffectiveAuthSecret()).update(`admin:${exp}`).digest("base64url");
 }
 
 export function checkAdminPassword(input: string): boolean {
   if (!isAdminAuthConfigured()) return false;
-  return safeEqual(input, getPassword());
+  return verifyEffectivePassword(input);
 }
 
 export function createAdminToken(now = Date.now()): string {

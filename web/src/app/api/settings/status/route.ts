@@ -1,8 +1,10 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
+import { isLocalRequest } from "@/lib/auth";
 import { isSetupCompleted } from "@/lib/config-repo";
 import {
   getAdminCookieValue,
   isAdminAuthConfigured,
+  isEnvPasswordOverride,
   verifyAdminToken,
 } from "@/lib/settings-auth";
 
@@ -18,7 +20,14 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json(
-    { unlocked, authConfigured, setupCompleted },
+    {
+      unlocked,
+      authConfigured,
+      needsPasswordSetup: !authConfigured,
+      envPasswordOverride: isEnvPasswordOverride(),
+      isLocal: isLocalRequest(request.headers),
+      setupCompleted,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

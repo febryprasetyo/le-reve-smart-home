@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "DASHBOARD_PASSWORD atau AUTH_SECRET (min 32 karakter) belum dikonfigurasi di server.",
+          "Kata sandi admin belum dibuat. Buka halaman /setup dari jaringan lokal untuk membuat kata sandi.",
       },
       { status: 503 },
     );

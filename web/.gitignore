@@ -41,7 +41,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local sqlite database & backups
+# local sqlite database, auto-generated secret & backups
+data/.secret
 data/*.db*
 data/*.db-*
 le-reve-backup*.json

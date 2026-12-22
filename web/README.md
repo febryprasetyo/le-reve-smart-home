@@ -7,43 +7,36 @@ Panduan instalasi lengkap untuk pembeli tersedia di [`../docs/PANDUAN-PEMBELI.md
 ## Fitur Utama
 
 - **Setup Wizard (`/setup`)**: Alur 3 langkah untuk menghubungkan Home Assistant, melakukan Auto-Discovery perangkat, dan mengatur lokasi cuaca BMKG, jadwal sholat Kemenag, tarif listrik, serta modul aktif tanpa menyunting kode.
-- **Pengaturan Terkunci (`/pengaturan`)**: 5 tab pengaturan (Koneksi, Perangkat & Entity, Lokasi & Energi, Modul & Branding, Backup & Reset) dilindungi verifikasi `DASHBOARD_PASSWORD`.
+- **Pengaturan Terkunci (`/pengaturan`)**: 5 tab pengaturan (Koneksi, Perangkat & Entity, Lokasi & Energi, Modul & Branding, Backup & Keamanan) dilindungi kata sandi admin.
 - **Multi-Perangkat (`/perangkat`)**: Mendukung 1..N lampu, AC, kamera, switch, script, sensor custom, dan status jaringan MikroTik.
 - **Hybrid CCTV (`/cctv`)**: Mendukung proxy kamera Home Assistant dan opsional Frigate Direct API (mode `Snapshot` atau `Live MJPEG`, fallback otomatis `auto`, serta riwayat event deteksi, snapshot berlabel, dan klip MP4).
 - **Integrasi Lokal Indonesia**: Prakiraan cuaca BMKG (`adm4`), kualitas udara Open-Meteo, jadwal sholat Kemenag via MyQuran (dengan cadangan Aladhan), serta perhitungan estimasi biaya listrik (VA dan Rp/kWh).
 
-## Persiapan Cepat
+## Mulai Cepat (Zero-Env, Tanpa Edit `.env`)
 
-Siapkan dua variabel wajib:
+Anda tidak perlu membuat atau menyunting file `.env` untuk memulai:
 
-- `DASHBOARD_PASSWORD`: kata sandi untuk Setup Wizard, Pengaturan, dan akses jarak jauh.
-- `AUTH_SECRET`: kunci acak minimal 32 karakter (digunakan untuk cookie sesi dan enkripsi secret SQLite). Jangan ubah nilai ini setelah setup selesai.
-
-Buat `AUTH_SECRET` dengan perintah:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
+- Kunci enkripsi `AUTH_SECRET` dibuat otomatis di `data/.secret` (izin `0600`) saat pertama kali server berjalan.
+- Kata sandi admin dibuat langsung melalui browser di Langkah 0 Setup Wizard (`/setup`) khusus dari jaringan lokal (LAN), disimpan sebagai hash `scrypt` di `data/le-reve.db`.
+- Variabel `DASHBOARD_PASSWORD` dan `AUTH_SECRET` di `.env` tetap tersedia secara opsional (misalnya untuk pemulihan darurat bila lupa kata sandi).
 
 ## Menjalankan dengan Docker Compose (Disarankan)
 
-1. Di root repositori (sejajar `docker-compose.yml`), buat file `.env` berisi `DASHBOARD_PASSWORD` dan `AUTH_SECRET`.
-2. Di Linux atau Raspberry Pi, siapkan izin folder data:
+1. Di Linux atau Raspberry Pi, siapkan izin folder data:
    ```bash
    mkdir -p data && sudo chown -R 1001:1001 data
    ```
-3. Jalankan container:
+2. Jalankan container:
    ```bash
    docker compose up -d --build
    ```
-4. Buka `http://localhost:3000` (otomatis diarahkan ke `/setup` pada instalasi pertama).
+3. Buka `http://localhost:3000` dari jaringan lokal. Anda otomatis diarahkan ke `/setup` untuk membuat kata sandi admin dan menghubungkan Home Assistant.
 
 ## Menjalankan dengan Node.js 24 Lokal
 
-1. Masuk ke folder `web/` dan salin `.env.example` menjadi `.env.local`.
-2. Isi `DASHBOARD_PASSWORD` dan `AUTH_SECRET`.
-3. Instal dependensi dan jalankan:
+1. Masuk ke folder `web/`:
    ```bash
+   cd web
    npm install
    npm run dev        # http://localhost:3000
    ```
@@ -52,6 +45,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
    npm run build
    npm start
    ```
+2. Buka `http://localhost:3000` lalu ikuti Setup Wizard.
 
 Jika Anda melakukan upgrade dari versi lama yang memiliki `HA_URL` dan `HA_TOKEN` di `.env.local`, tombol **Impor dari .env** akan muncul di Langkah 1 Setup Wizard.
 

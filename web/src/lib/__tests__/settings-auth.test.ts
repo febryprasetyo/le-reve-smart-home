@@ -1,5 +1,10 @@
 import { createHmac } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetAuthStoreCache, setStoredPassword } from "@/lib/auth-store";
+import { closeDb } from "@/lib/db";
 import {
   ADMIN_COOKIE,
   ADMIN_TTL_MS,
@@ -26,33 +31,49 @@ function createLegacySessionToken(secret: string, expMs: number): string {
 describe("settings-auth", () => {
   const origPassword = process.env.DASHBOARD_PASSWORD;
   const origSecret = process.env.AUTH_SECRET;
+  const origDbPath = process.env.LE_REVE_DB_PATH;
+  let tempDir = "";
 
   beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "lereve-settings-auth-"));
+    process.env.LE_REVE_DB_PATH = path.join(tempDir, "le-reve.db");
     process.env.DASHBOARD_PASSWORD = TEST_PASSWORD;
     process.env.AUTH_SECRET = TEST_SECRET;
+    resetAuthStoreCache();
+    closeDb();
     resetRateLimits();
   });
 
   afterEach(() => {
+    closeDb();
+    resetAuthStoreCache();
+    if (origDbPath === undefined) delete process.env.LE_REVE_DB_PATH;
+    else process.env.LE_REVE_DB_PATH = origDbPath;
     if (origPassword === undefined) delete process.env.DASHBOARD_PASSWORD;
     else process.env.DASHBOARD_PASSWORD = origPassword;
     if (origSecret === undefined) delete process.env.AUTH_SECRET;
     else process.env.AUTH_SECRET = origSecret;
+    if (tempDir && fs.existsSync(tempDir)) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
     resetRateLimits();
     vi.restoreAllMocks();
   });
 
-  it("reports fail-closed when DASHBOARD_PASSWORD or AUTH_SECRET is missing or short", () => {
+  it("reports fail-closed when no password exists in env or DB, and works zero-env once stored in DB", () => {
     expect(isAdminAuthConfigured()).toBe(true);
 
-    process.env.DASHBOARD_PASSWORD = "";
+    // No env password and empty DB -> fail closed
+    delete process.env.DASHBOARD_PASSWORD;
+    delete process.env.AUTH_SECRET;
     expect(isAdminAuthConfigured()).toBe(false);
     expect(checkAdminPassword("")).toBe(false);
 
-    process.env.DASHBOARD_PASSWORD = TEST_PASSWORD;
-    process.env.AUTH_SECRET = "too-short";
-    expect(isAdminAuthConfigured()).toBe(false);
-    expect(checkAdminPassword(TEST_PASSWORD)).toBe(false);
+    // Once password is created in SQLite, AUTH_SECRET is auto-generated and auth is configured
+    setStoredPassword("ZeroEnvPass#2026", "192.168.1.20", "password_bootstrap");
+    expect(isAdminAuthConfigured()).toBe(true);
+    expect(checkAdminPassword("ZeroEnvPass#2026")).toBe(true);
+    expect(checkAdminPassword("wrong")).toBe(false);
   });
 
   it("creates and verifies domain-separated lereve_admin tokens with 30 minute TTL", () => {
@@ -100,7 +121,7 @@ describe("settings-auth", () => {
     expect(checkRateLimit(ip, now + 15 * 60_000 + 1).limited).toBe(false);
   });
 
-  it("requireAdmin returns 503 when auth is unconfigured, 401 when locked, and null when unlocked", () => {
+  it("requireAdmin returns 503 when no password configured, 401 when locked, and null when unlocked", () => {
     const makeReq = (cookieHeader?: string) =>
       new Request("http://localhost:3000/api/settings", {
         headers: cookieHeader ? { cookie: cookieHeader } : {},
@@ -118,8 +139,8 @@ describe("settings-auth", () => {
     const adminToken = createAdminToken();
     expect(requireAdmin(makeReq(`${ADMIN_COOKIE}=${adminToken}`))).toBeNull();
 
-    // 503 when auth env is missing (fail closed)
-    process.env.AUTH_SECRET = "short";
+    // 503 when no password exists in env or DB (fail closed)
+    delete process.env.DASHBOARD_PASSWORD;
     const misconfigured = requireAdmin(makeReq(`${ADMIN_COOKIE}=${adminToken}`));
     expect(misconfigured?.status).toBe(503);
   });
@@ -130,20 +151,17 @@ describe("settings-auth", () => {
     expect(
       isSecureCookieRequest(
         new Headers({ host: "192.168.1.10:3000", "x-forwarded-proto": "https" }),
-        "http:"
-      )
+        "http:",
+      ),
     ).toBe(true);
     expect(
-      isSecureCookieRequest(
-        new Headers({ host: "home.example.com" }),
-        "https:"
-      )
+      isSecureCookieRequest(new Headers({ host: "home.example.com" }), "https:"),
     ).toBe(true);
     expect(
       isSecureCookieRequest(
         new Headers({ host: "home.example.com", "cf-ray": "abc123" }),
-        "http:"
-      )
+        "http:",
+      ),
     ).toBe(true);
   });
 });

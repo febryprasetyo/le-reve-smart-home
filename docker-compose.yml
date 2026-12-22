@@ -12,6 +12,9 @@ services:
     # network_mode: host
     volumes:
       - ./data:/app/data
+    # Zero-Env default: Anda bisa langsung menjalankan `docker compose up -d` tanpa file .env.
+    # Kunci enkripsi dibuat otomatis di ./data/.secret dan kata sandi admin dibuat lewat /setup (LAN).
+    # DASHBOARD_PASSWORD & AUTH_SECRET hanya perlu diisi jika ingin override/pemulihan darurat.
     environment:
       - NODE_ENV=production
       - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}

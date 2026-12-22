@@ -1,9 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { connection, NextResponse, type NextRequest } from "next/server";
 import {
-  authConfigured,
   checkPassword,
   clientIp,
   createSessionToken,
+  isAuthConfigured,
   isLocalRequest,
   SESSION_COOKIE,
   SESSION_DAYS,
@@ -15,8 +15,12 @@ const WINDOW_MS = 15 * 60_000;
 const fails = new Map<string, { count: number; until: number }>();
 
 export async function POST(request: NextRequest) {
-  if (!authConfigured) {
-    return NextResponse.json({ error: "Login belum dikonfigurasi di server." }, { status: 503 });
+  await connection();
+  if (!isAuthConfigured()) {
+    return NextResponse.json(
+      { error: "Kata sandi admin belum dibuat. Selesaikan pengaturan awal dari jaringan lokal." },
+      { status: 503 },
+    );
   }
 
   const ip = clientIp(request.headers);

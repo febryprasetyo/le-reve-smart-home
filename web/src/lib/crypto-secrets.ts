@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
+import { getEffectiveAuthSecret } from "./auth-store";
 
 const ALGORITHM = "aes-256-gcm";
 const KEY_SALT = "le-reve-secrets-v1";
@@ -14,7 +15,7 @@ export interface EncryptedSecret {
 }
 
 function resolveAuthSecret(override?: string): string {
-  return override !== undefined ? override : (process.env.AUTH_SECRET ?? "");
+  return override !== undefined ? override : getEffectiveAuthSecret();
 }
 
 function deriveKey(authSecret: string): Buffer {

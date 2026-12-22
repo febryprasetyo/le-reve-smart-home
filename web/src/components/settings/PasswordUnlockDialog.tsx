@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { AlertTriangle, Eye, EyeOff, LoaderCircle, LockKeyhole, X } from "lucide-react";
 
 export interface PasswordUnlockDialogProps {
@@ -22,7 +23,7 @@ function PasswordUnlockDialogInner({
   onUnlocked,
   authConfigured = true,
   title = "Buka Kunci Pengaturan",
-  description = "Masukkan DASHBOARD_PASSWORD untuk mengubah konfigurasi, menguji koneksi, dan mengelola perangkat.",
+  description = "Masukkan kata sandi admin untuk mengubah konfigurasi, menguji koneksi, dan mengelola perangkat.",
 }: PasswordUnlockDialogProps) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -85,14 +86,14 @@ function PasswordUnlockDialogInner({
         return;
       }
       if (res.status === 401) {
-        setError(body.error ?? "Kata sandi salah. Periksa kembali DASHBOARD_PASSWORD Anda.");
+        setError(body.error ?? "Kata sandi salah. Periksa kembali kata sandi admin Anda.");
       } else if (res.status === 429) {
         setError(body.error ?? "Terlalu banyak percobaan gagal. Tunggu 15 menit sebelum mencoba lagi.");
       } else if (res.status === 503) {
         setServerUnconfigured(true);
         setError(
           body.error ??
-            "Autentikasi server belum dikonfigurasi. Isi DASHBOARD_PASSWORD dan AUTH_SECRET (minimal 32 karakter)."
+            "Kata sandi admin belum dibuat. Buka /setup dari jaringan lokal untuk membuatnya."
         );
       } else {
         setError(body.error ?? "Gagal membuka kunci pengaturan. Silakan coba lagi.");
@@ -149,28 +150,35 @@ function PasswordUnlockDialogInner({
           <div className="mt-5 space-y-3 rounded-2xl border border-amber-600/30 bg-amber-50/90 p-4 text-sm text-ink-soft">
             <p className="flex items-center gap-2 font-semibold text-amber-800">
               <AlertTriangle className="size-4 shrink-0" aria-hidden />
-              Konfigurasi keamanan belum lengkap
+              Kata sandi admin belum dibuat
             </p>
             <p>
-              Isi variabel lingkungan berikut di berkas <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">.env</code> atau{" "}
-              <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">docker-compose.yml</code>, lalu jalankan ulang server:
+              Buat kata sandi admin terlebih dahulu melalui Setup Wizard dari jaringan lokal (LAN).
+              Sebagai alternatif darurat, Anda juga dapat mengisi{" "}
+              <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">DASHBOARD_PASSWORD</code>{" "}
+              di berkas <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">.env</code>.
             </p>
-            <ul className="list-disc space-y-1 pl-5 font-mono text-xs text-ink">
-              <li>DASHBOARD_PASSWORD=kata-sandi-kuat</li>
-              <li>AUTH_SECRET=kunci-acak-minimal-32-karakter</li>
-            </ul>
             {error && (
               <p role="alert" className="text-sm font-medium text-red-700">
                 {error}
               </p>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="mt-2 flex h-11 w-full items-center justify-center rounded-2xl bg-track text-sm font-semibold text-ink transition hover:bg-track-strong"
-            >
-              Mengerti
-            </button>
+            <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <Link
+                href="/setup"
+                onClick={onClose}
+                className="flex h-11 flex-1 items-center justify-center rounded-2xl bg-amber-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700"
+              >
+                Buat Kata Sandi di Setup Wizard
+              </Link>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex h-11 items-center justify-center rounded-2xl bg-track px-4 text-sm font-semibold text-ink transition hover:bg-track-strong"
+              >
+                Tutup
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -194,7 +202,7 @@ function PasswordUnlockDialogInner({
                   onChange={(e) => setPassword(e.target.value)}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? errorId : undefined}
-                  placeholder="Masukkan DASHBOARD_PASSWORD"
+                  placeholder="Masukkan kata sandi admin"
                   className="h-12 w-full rounded-2xl border border-stone-900/15 bg-chip pl-11 pr-12 text-[15px] text-ink outline-none transition placeholder:text-ink-muted focus:border-amber-600 focus:ring-2 focus:ring-amber-500/30"
                 />
                 <button

@@ -48,6 +48,9 @@ type StepId = 1 | 2 | 3;
 interface StatusResponse {
   unlocked: boolean;
   authConfigured: boolean;
+  needsPasswordSetup?: boolean;
+  envPasswordOverride?: boolean;
+  isLocal?: boolean;
   setupCompleted: boolean;
 }
 
@@ -197,10 +200,13 @@ export function SetupWizardPage() {
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [authConfigured, setAuthConfigured] = useState(true);
+  const [needsPasswordSetup, setNeedsPasswordSetup] = useState(false);
+  const [isLocal, setIsLocal] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
 
-  // Unlock gate state
+  // Unlock / bootstrap gate state
   const [unlockPassword, setUnlockPassword] = useState("");
+  const [confirmBootstrapPassword, setConfirmBootstrapPassword] = useState("");
   const [showUnlockPassword, setShowUnlockPassword] = useState(false);
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
@@ -301,6 +307,8 @@ export function SetupWizardPage() {
       }
       const data = (await res.json()) as StatusResponse;
       setAuthConfigured(data.authConfigured);
+      setNeedsPasswordSetup(Boolean(data.needsPasswordSetup ?? !data.authConfigured));
+      setIsLocal(data.isLocal ?? true);
       setUnlocked(data.unlocked);
       if (data.unlocked) {
         await loadAdminSettings();
@@ -323,6 +331,8 @@ export function SetupWizardPage() {
         const data = (await res.json()) as StatusResponse;
         if (!active) return;
         setAuthConfigured(data.authConfigured);
+        setNeedsPasswordSetup(Boolean(data.needsPasswordSetup ?? !data.authConfigured));
+        setIsLocal(data.isLocal ?? true);
         setUnlocked(data.unlocked);
         if (data.unlocked) {
           const cfgRes = await fetch("/api/settings", { cache: "no-store" });
@@ -403,6 +413,49 @@ export function SetupWizardPage() {
     }
   }
 
+  async function handleBootstrapSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (unlockBusy || !needsPasswordSetup || !isLocal) return;
+    if (unlockPassword.length < 8) {
+      setUnlockError("Kata sandi minimal 8 karakter.");
+      return;
+    }
+    if (unlockPassword !== confirmBootstrapPassword) {
+      setUnlockError("Konfirmasi kata sandi tidak cocok.");
+      return;
+    }
+    setUnlockBusy(true);
+    setUnlockError(null);
+    try {
+      const res = await fetch("/api/settings/bootstrap-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          password: unlockPassword,
+          confirmPassword: confirmBootstrapPassword,
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.ok && body.ok) {
+        setUnlockPassword("");
+        setConfirmBootstrapPassword("");
+        setAuthConfigured(true);
+        setNeedsPasswordSetup(false);
+        setUnlocked(true);
+        await loadAdminSettings();
+        return;
+      }
+      if (res.status === 409) {
+        await checkStatus();
+      }
+      setUnlockError(body.error ?? "Gagal membuat kata sandi admin.");
+    } catch {
+      setUnlockError("Tidak dapat terhubung ke server.");
+    } finally {
+      setUnlockBusy(false);
+    }
+  }
+
   async function handleUnlockSubmit(e: FormEvent) {
     e.preventDefault();
     if (!unlockPassword || unlockBusy || !authConfigured) return;
@@ -423,6 +476,7 @@ export function SetupWizardPage() {
       }
       if (res.status === 503) {
         setAuthConfigured(false);
+        setNeedsPasswordSetup(true);
       }
       setUnlockError(body.error ?? "Kata sandi salah atau tidak dapat diverifikasi.");
       setUnlockPassword("");
@@ -759,42 +813,106 @@ export function SetupWizardPage() {
                   <LockKeyhole className="size-5" aria-hidden />
                 </span>
                 <div>
-                  <h2 className="text-base font-semibold text-ink">Verifikasi Kata Sandi Admin</h2>
+                  <h2 className="text-base font-semibold text-ink">
+                    {needsPasswordSetup ? "Buat Kata Sandi Admin" : "Verifikasi Kata Sandi Admin"}
+                  </h2>
                   <p className="text-xs text-ink-muted">
-                    Masukkan DASHBOARD_PASSWORD untuk memulai Setup Wizard.
+                    {needsPasswordSetup
+                      ? "Amankan halaman Pengaturan dan akses jarak jauh tanpa perlu mengedit .env."
+                      : "Masukkan kata sandi admin untuk membuka Setup Wizard."}
                   </p>
                 </div>
               </div>
 
-              {!authConfigured ? (
-                <div className="mt-5 space-y-3 rounded-2xl border border-amber-600/30 bg-amber-50/90 p-4 text-sm text-ink-soft">
-                  <p className="flex items-center gap-2 font-semibold text-amber-800">
-                    <AlertTriangle className="size-4 shrink-0" aria-hidden />
-                    Server belum siap untuk setup
-                  </p>
-                  <p>
-                    Tambahkan dua variabel berikut pada file{" "}
-                    <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">.env</code> atau{" "}
-                    <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">docker-compose.yml</code>, lalu jalankan ulang server:
-                  </p>
-                  <ul className="list-disc space-y-1 pl-5 font-mono text-xs text-ink">
-                    <li>DASHBOARD_PASSWORD=kata-sandi-anda</li>
-                    <li>AUTH_SECRET=string-acak-minimal-32-karakter</li>
-                  </ul>
-                  <button
-                    type="button"
-                    onClick={() => void checkStatus()}
-                    className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700"
-                  >
-                    <RefreshCw className="size-4" aria-hidden />
-                    Periksa Ulang
-                  </button>
-                </div>
+              {needsPasswordSetup || !authConfigured ? (
+                !isLocal ? (
+                  <div className="mt-5 space-y-3 rounded-2xl border border-amber-600/30 bg-amber-50/90 p-4 text-sm text-ink-soft">
+                    <p className="flex items-center gap-2 font-semibold text-amber-800">
+                      <AlertTriangle className="size-4 shrink-0" aria-hidden />
+                      Harus dibuka dari jaringan lokal (LAN)
+                    </p>
+                    <p>
+                      Demi keamanan, pembuatan kata sandi admin pertama kali hanya diizinkan dari jaringan lokal rumah
+                      (misalnya <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">http://localhost:3000/setup</code>{" "}
+                      atau alamat IP LAN server Anda).
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void checkStatus()}
+                      className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700"
+                    >
+                      <RefreshCw className="size-4" aria-hidden />
+                      Periksa Ulang
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleBootstrapSubmit} className="mt-5 space-y-4">
+                    <div className="space-y-1.5">
+                      <label htmlFor="setup-new-password" className="block text-xs font-semibold text-ink-soft">
+                        Kata sandi admin baru (min. 8 karakter)
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="setup-new-password"
+                          type={showUnlockPassword ? "text" : "password"}
+                          autoComplete="new-password"
+                          minLength={8}
+                          required
+                          value={unlockPassword}
+                          onChange={(e) => setUnlockPassword(e.target.value)}
+                          placeholder="Minimal 8 karakter"
+                          className={`${inputCls} pr-12`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowUnlockPassword((s) => !s)}
+                          aria-label={showUnlockPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                          className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
+                        >
+                          {showUnlockPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="setup-confirm-password" className="block text-xs font-semibold text-ink-soft">
+                        Konfirmasi kata sandi
+                      </label>
+                      <input
+                        id="setup-confirm-password"
+                        type={showUnlockPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        minLength={8}
+                        required
+                        value={confirmBootstrapPassword}
+                        onChange={(e) => setConfirmBootstrapPassword(e.target.value)}
+                        placeholder="Ulangi kata sandi baru"
+                        className={inputCls}
+                      />
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Disimpan aman sebagai hash scrypt di SQLite. Kunci enkripsi token dibuat otomatis di{" "}
+                      <code className="rounded bg-track px-1 py-0.5 font-mono text-[11px] text-ink">data/.secret</code>.
+                    </p>
+                    {unlockError && (
+                      <p role="alert" className="rounded-xl border border-red-600/25 bg-red-50/90 px-3.5 py-2.5 text-sm font-medium text-red-700">
+                        {unlockError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={unlockBusy || !unlockPassword || !confirmBootstrapPassword}
+                      className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-amber-600 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
+                    >
+                      {unlockBusy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                      {unlockBusy ? "Menyimpan..." : "Simpan Kata Sandi & Lanjut"}
+                    </button>
+                  </form>
+                )
               ) : (
                 <form onSubmit={handleUnlockSubmit} className="mt-5 space-y-4">
                   <div className="space-y-1.5">
                     <label htmlFor="setup-unlock-password" className="block text-xs font-semibold text-ink-soft">
-                      DASHBOARD_PASSWORD
+                      Kata sandi admin
                     </label>
                     <div className="relative">
                       <input

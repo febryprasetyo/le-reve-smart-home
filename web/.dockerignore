@@ -4,6 +4,7 @@ out
 build
 coverage
 data
+data/.secret
 *.db
 *.db-*
 le-reve-backup*.json

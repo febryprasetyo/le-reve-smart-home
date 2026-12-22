@@ -43,6 +43,7 @@ import {
 } from "@/lib/config-schema";
 import { DeviceListEditor } from "../settings/DeviceListEditor";
 import { EntityPicker } from "../settings/EntityPicker";
+import { PasswordChangeCard } from "../settings/PasswordChangeCard";
 import { PasswordUnlockDialog } from "../settings/PasswordUnlockDialog";
 import { PageTitle } from "../Shell";
 import { CardTitle, Dot, Glass } from "../ui";
@@ -118,7 +119,7 @@ const TABS: Array<{ id: TabKey; label: string }> = [
   { id: "perangkat", label: "Perangkat & Entity" },
   { id: "lokasi", label: "Lokasi & Energi" },
   { id: "modul", label: "Modul & Branding" },
-  { id: "backup", label: "Backup & Reset" },
+  { id: "backup", label: "Backup & Keamanan" },
 ];
 
 const MAIN_SLOTS: Array<{
@@ -248,6 +249,7 @@ export function PengaturanPage() {
   const [authConfigured, setAuthConfigured] = useState(true);
   const [unlocked, setUnlocked] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
+  const [envPasswordOverride, setEnvPasswordOverride] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
 
   const [adminLoading, setAdminLoading] = useState(false);
@@ -344,9 +346,11 @@ export function PengaturanPage() {
         const data = (await res.json()) as {
           unlocked: boolean;
           authConfigured: boolean;
+          envPasswordOverride?: boolean;
         };
         if (!active) return;
         setAuthConfigured(data.authConfigured);
+        setEnvPasswordOverride(Boolean(data.envPasswordOverride));
         setUnlocked(data.unlocked);
         if (data.unlocked) {
           const cfgRes = await fetch("/api/settings", { cache: "no-store" });
@@ -1879,6 +1883,8 @@ export function PengaturanPage() {
                   </div>
                 </div>
               )}
+
+              <PasswordChangeCard envPasswordOverride={envPasswordOverride} />
 
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-900/10 bg-chip-soft p-4">
                 <div>

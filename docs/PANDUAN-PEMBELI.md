@@ -5,7 +5,7 @@ Panduan ini menjelaskan cara memasang, menghubungkan, mengelola, dan mencadangka
 ## Daftar Isi
 
 1. [Persyaratan Sistem](#1-persyaratan-sistem)
-2. [Membuat Kata Sandi dan `AUTH_SECRET`](#2-membuat-kata-sandi-dan-auth_secret)
+2. [Keamanan Zero-Env (Tanpa File `.env`)](#2-keamanan-zero-env-tanpa-file-env)
 3. [Instalasi A: Docker Compose (Disarankan)](#3-instalasi-a-docker-compose-disarankan)
 4. [Instalasi B: Node.js 24 Lokal](#4-instalasi-b-nodejs-24-lokal)
 5. [Membuat Long-Lived Access Token di Home Assistant](#5-membuat-long-lived-access-token-di-home-assistant)
@@ -29,68 +29,54 @@ Panduan ini menjelaskan cara memasang, menghubungkan, mengelola, dan mencadangka
 
 ---
 
-## 2. Membuat Kata Sandi dan `AUTH_SECRET`
+## 2. Keamanan Zero-Env (Tanpa File `.env`)
 
-Le Rêve hanya membutuhkan dua variabel environment wajib:
+Le Rêve berjalan **Zero-Env secara default**: Anda **tidak perlu** membuat atau menyunting file `.env` untuk instalasi baru.
 
-| Variabel | Fungsi |
-|---|---|
-| `DASHBOARD_PASSWORD` | Kata sandi untuk membuka Setup Wizard (`/setup`), mengubah Pengaturan (`/pengaturan`), dan login saat diakses dari luar rumah. |
-| `AUTH_SECRET` | Kunci acak minimal 32 karakter untuk menandatangani cookie sesi serta mengenkripsi token Home Assistant dan kredensial Frigate di database SQLite (AES-256-GCM). |
+- **Kunci Enkripsi (`data/.secret`):** Dibuat otomatis saat server pertama kali dijalankan (32 byte acak kriptografis, izin `0600`) untuk menandatangani cookie sesi serta mengenkripsi token Home Assistant dan kredensial Frigate di SQLite (AES-256-GCM).
+- **Kata Sandi Admin:** Dibuat langsung lewat browser di **Langkah 0 Setup Wizard (`/setup`)** khusus dari jaringan lokal (LAN). Disimpan sebagai hash `scrypt` ber-salt di `data/le-reve.db`. Akses dari luar rumah (tunnel/domain) tetap ditolak sebelum kata sandi ini dibuat.
 
-Buat nilai `AUTH_SECRET` yang kuat menggunakan salah satu perintah berikut:
+> **Peringatan penting tentang `data/.secret` / `AUTH_SECRET`:**
+> Jangan hapus `data/.secret` (atau mengubah env `AUTH_SECRET` jika Anda mengaturnya manual) setelah Setup Wizard selesai. Mengubah kunci ini membuat token Home Assistant dan kredensial Frigate di `le-reve.db` tidak dapat didekripsi sehingga harus dimasukkan ulang.
+>
+> **Opsi Override / Pemulihan Darurat (`.env`):** Jika Anda ingin memaksa kata sandi lewat environment atau lupa kata sandi admin, isi `DASHBOARD_PASSWORD` di `.env` lalu restart container/server. Nilai env akan mengalahkan kata sandi SQLite sementara.
 
-**Dengan Node.js (Windows, Linux, macOS):**
+Jika Anda tetap ingin membuat `AUTH_SECRET` sendiri secara manual (opsional):
 
 ```bash
+# Node.js
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
 
-**Dengan OpenSSL (Linux / macOS):**
-
-```bash
+# OpenSSL (Linux / macOS)
 openssl rand -base64 32
 ```
 
-**Dengan Windows PowerShell (tanpa Node.js):**
-
 ```powershell
+# Windows PowerShell
 $b = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
-
-> **Peringatan penting tentang `AUTH_SECRET`:**
-> Jangan ubah nilai `AUTH_SECRET` setelah Setup Wizard selesai. Mengubahnya membuat token Home Assistant dan kredensial Frigate di `le-reve.db` tidak dapat didekripsi sehingga harus dimasukkan ulang. Simpan salinan `AUTH_SECRET` di password manager Anda.
->
-> Sebaliknya, `DASHBOARD_PASSWORD` **aman diganti kapan saja** tanpa memengaruhi token yang tersimpan di database.
 
 ---
 
 ## 3. Instalasi A: Docker Compose (Disarankan)
 
 1. Ekstrak atau clone paket Le Rêve ke server Anda. Pastikan Anda berada di folder root yang berisi `docker-compose.yml` dan subfolder `web/`.
-2. Buat file `.env` di folder root (sejajar `docker-compose.yml`):
-
-   ```env
-   DASHBOARD_PASSWORD=ganti-dengan-kata-sandi-kuat
-   AUTH_SECRET=tempel-hasil-generate-minimal-32-karakter
-   ```
-
-3. Khusus **Linux / Raspberry Pi**, buat folder `data` terlebih dahulu dan berikan izin kepada user non-root container (`1001:1001`):
+2. Khusus **Linux / Raspberry Pi**, buat folder `data` terlebih dahulu dan berikan izin kepada user non-root container (`1001:1001`):
 
    ```bash
    mkdir -p data
    sudo chown -R 1001:1001 data
    ```
 
-4. *(Opsional)* Jika Anda memakai Linux atau Raspberry Pi dan ingin mengakses Home Assistant memakai hostname mDNS seperti `http://homeassistant.local:8123`, buka `docker-compose.yml`, aktifkan baris `network_mode: host`, lalu beri tanda komentar (`#`) pada blok `ports:`.
+3. *(Opsional)* Jika Anda memakai Linux atau Raspberry Pi dan ingin mengakses Home Assistant memakai hostname mDNS seperti `http://homeassistant.local:8123`, buka `docker-compose.yml`, aktifkan baris `network_mode: host`, lalu beri tanda komentar (`#`) pada blok `ports:`.
 
-5. Bangun dan jalankan container:
+4. Bangun dan jalankan container (tanpa perlu file `.env`):
 
    ```bash
    docker compose up -d --build
    ```
 
-6. Periksa status container dan healthcheck:
+5. Periksa status container dan healthcheck:
 
    ```bash
    docker compose ps
@@ -99,7 +85,7 @@ $b = New-Object byte[] 32; [System.Security.Cryptography.RandomNumberGenerator]:
 
    Status sehat akan muncul setelah endpoint `http://127.0.0.1:3000/api/health` merespons `{ "ok": true, "db": "ok", ... }`.
 
-7. Buka browser ke `http://<IP-SERVER>:3000` (atau `http://localhost:3000`). Instalasi baru otomatis diarahkan ke `/setup`.
+6. Buka browser ke `http://<IP-SERVER>:3000` (atau `http://localhost:3000`) dari jaringan lokal. Instalasi baru otomatis diarahkan ke `/setup`.
 
 ### Memperbarui ke Versi Baru
 
@@ -122,7 +108,7 @@ docker compose up -d --build
    cd web
    ```
 
-3. Salin `.env.example` menjadi `.env.local`, lalu isi `DASHBOARD_PASSWORD` dan `AUTH_SECRET`. Secara default database akan dibuat otomatis di `web/data/le-reve.db`. Jika ingin memindahkannya, atur `LE_REVE_DB_PATH` di `.env.local`.
+3. *(Opsional)* Tidak perlu membuat `.env.local`. Database otomatis dibuat di `web/data/le-reve.db` dan kunci enkripsi dibuat otomatis di `web/data/.secret`. Jika ingin memindahkan lokasi DB atau mengatur override darurat, salin `.env.example` menjadi `.env.local`.
 4. Pasang dependensi dan jalankan build produksi:
 
    ```bash
@@ -162,9 +148,10 @@ Jaga kerahasiaan token ini. Setelah disimpan lewat Le Rêve, token dienkripsi de
 
 Saat pertama kali dibuka, dashboard menampilkan halaman Setup Wizard.
 
-### Gerbang Verifikasi
+### Gerbang Awal: Buat atau Verifikasi Kata Sandi Admin
 
-Masukkan `DASHBOARD_PASSWORD` yang sudah Anda atur di `.env` atau `.env.local`. Jika muncul pesan `auth belum dikonfigurasi` (status `503`), periksa kembali apakah `DASHBOARD_PASSWORD` terisi dan panjang `AUTH_SECRET` minimal 32 karakter, lalu restart server/container.
+- **Instalasi baru (belum ada kata sandi):** Jika dibuka dari jaringan lokal (LAN), layar menampilkan form **Buat Kata Sandi Admin** (minimal 8 karakter + konfirmasi). Kata sandi ini langsung mengamankan halaman Pengaturan dan akses jarak jauh tanpa perlu mengedit `.env`.
+- **Instalasi lama / Setup ulang:** Masukkan kata sandi admin yang sudah dibuat sebelumnya (atau `DASHBOARD_PASSWORD` bila memakai override `.env`).
 
 ### Langkah 1: Koneksi Home Assistant & Frigate (Opsional)
 
@@ -226,7 +213,7 @@ Di halaman **`/cctv`**, setiap kamera menampilkan indikator sumber aktif (`HA` a
 
 ### Opsi 1: Backup Konfigurasi JSON (Lewat Browser)
 
-1. Buka `/pengaturan`, buka kunci, lalu masuk ke tab **Backup & Reset**.
+1. Buka `/pengaturan`, buka kunci, lalu masuk ke tab **Backup & Keamanan**.
 2. Klik **Unduh Backup JSON**. File `le-reve-backup-YYYY-MM-DD.json` berisi seluruh nama rumah, lokasi, modul, perangkat, dan slot entity.
 3. Demi keamanan, file JSON **tidak memuat** token Home Assistant, password/token Frigate, maupun log IP audit.
 4. Untuk memulihkan konfigurasi di instalasi baru atau setelah reset, unggah kembali file JSON di tab yang sama. Restore JSON tidak menimpa token terenkripsi yang sudah tersimpan di server.
@@ -243,7 +230,7 @@ Untuk mencadangkan seluruh konfigurasi beserta secret terenkripsi:
   ```
 - **Node.js lokal:** hentikan server, lalu salin isi folder `web/data/` (terutama `le-reve.db` beserta file `-wal` dan `-shm` bila ada).
 
-Ingat: saat memindahkan backup fisik `le-reve.db` ke server lain, Anda **wajib** memakai nilai `AUTH_SECRET` yang sama persis agar secret di dalamnya tetap dapat didekripsi.
+Ingat: saat memindahkan backup fisik `le-reve.db` ke server lain, ikut pindahkan file `data/.secret` (atau gunakan nilai `AUTH_SECRET` yang sama persis) agar secret di dalamnya tetap dapat didekripsi.
 
 ---
 
@@ -267,8 +254,8 @@ Jangan membuka port `3000` langsung melalui port-forwarding router ke internet p
 
 ## 11. Troubleshooting
 
-### Muncul error `503` atau "Auth belum dikonfigurasi" saat membuka kunci
-Pastikan `DASHBOARD_PASSWORD` tidak kosong dan panjang `AUTH_SECRET` minimal 32 karakter di `.env` (Docker) atau `web/.env.local` (lokal). Setelah memperbaiki, jalankan ulang server atau `docker compose up -d`.
+### Muncul error `503` atau "Kata sandi admin belum dibuat" saat membuka kunci
+Buka halaman `/setup` dari jaringan lokal (LAN), misalnya `http://localhost:3000/setup` atau alamat IP LAN server Anda, lalu buat kata sandi admin. Pembuatan kata sandi awal tidak diizinkan melalui Cloudflare Tunnel/domain publik demi keamanan.
 
 ### Gagal terhubung ke `http://homeassistant.local:8123` dari Docker
 Di dalam container Docker mode bridge (default), alamat mDNS `.local` biasanya tidak diteruskan oleh sistem operasi. Ada dua solusi:
@@ -281,8 +268,10 @@ Demi mencegah serangan SSRF, Le Rêve hanya mengizinkan protokol `http://` atau 
 ### Koneksi HA/Frigate tiba-tiba gagal setelah mengubah `.env`
 Jika `AUTH_SECRET` ikut berubah, token terenkripsi yang ada di `le-reve.db` tidak dapat didekripsi. Kembalikan `AUTH_SECRET` ke nilai sebelumnya, atau masuk ke **Pengaturan > Koneksi** dan simpan ulang token Home Assistant serta kredensial Frigate.
 
-### Lupa `DASHBOARD_PASSWORD`
-Ubah nilai `DASHBOARD_PASSWORD` di `.env` atau `web/.env.local`, lalu restart server/container. Token Home Assistant dan pengaturan lain di SQLite tetap aman selama `AUTH_SECRET` tidak berubah.
+### Lupa Kata Sandi Admin
+1. Tambahkan sementara `DASHBOARD_PASSWORD=kata-sandi-darurat` di file `.env` (root untuk Docker Compose, atau `web/.env.local` untuk Node.js lokal) lalu restart server/container.
+2. Masuk ke `/pengaturan` menggunakan kata sandi darurat tersebut.
+3. Untuk mengganti permanen di SQLite, hapus kembali `DASHBOARD_PASSWORD` dari `.env` (atau gunakan opsi reset DB jika ingin mulai ulang). Token Home Assistant dan pengaturan lain di SQLite tetap aman selama `data/.secret` / `AUTH_SECRET` tidak berubah.
 
 ### `permission denied` atau `SQLITE_READONLY` di Linux / Raspberry Pi
 Container berjalan sebagai user non-root UID `1001`. Jalankan perintah berikut di folder root proyek lalu restart container:
@@ -302,4 +291,4 @@ docker compose restart lereve
 Di `docker-compose.yml`, ubah pemetaan port menjadi misalnya `"3005:3000"`, lalu jalankan `docker compose up -d` dan akses lewat `http://localhost:3005`.
 
 ### Ingin mengulang Setup Wizard dari awal
-Masuk ke **Pengaturan > Backup & Reset**, lalu klik **Jalankan Ulang Setup Wizard**. Pengaturan lama tetap tersimpan sampai Anda menyimpan konfigurasi baru.
+Masuk ke **Pengaturan > Backup & Keamanan**, lalu klik **Jalankan Ulang Setup Wizard**. Pengaturan lama tetap tersimpan sampai Anda menyimpan konfigurasi baru.
