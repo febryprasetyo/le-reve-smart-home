@@ -172,3 +172,15 @@ Tab dipilih lewat `?tab=live|review|playback|export|settings|system` (default `l
 4. Apakah menu Pengaturan Antigravity sudah punya penyimpanan sendiri (lihat §5.1 Kepemilikan).
 2. Kamera mana yang punya audio, speaker, atau PTZ.
 3. Retensi rekaman yang berlaku (untuk batas pilihan tanggal di Playback).
+
+## 12. Revisi 2 — menyesuaikan fondasi Antigravity (2026-12-22)
+
+Bagian ini menggantikan bagian di atas bila bertentangan.
+
+- **Pengaturan (§5 diganti):** koneksi Frigate dan HA dibaca dari SQLite `data/le-reve.db` lewat `config-repo.ts` (`getFrigateConnectionConfig()`, `getHaConnectionConfig()`), diisi menu Pengaturan/Setup Wizard. Tidak ada `settings.json`, `CCTV_CAMERAS`, atau `GO2RTC_URL`.
+- **Kamera:** perangkat `kind: "camera"` yang aktif. Nama Frigate dari `meta.frigateCamera`; prefix entity HA dari `entityId` (`camera.carport` → `carport`).
+- **go2rtc:** diakses lewat proxy bawaan Frigate (`<frigate>/api/go2rtc/...`), jadi tidak ada pengaturan baru. Bila ternyata tidak tersedia di instalasi pemilik, tambahkan field `go2rtcUrl` di pengaturan Frigate (iterasi berikutnya).
+- **Live WebRTC:** spec Antigravity menyebut "tanpa WebRTC/go2rtc langsung dari browser". SDD ini tetap memakai WebRTC di jaringan rumah karena pengguna menyetujui rencana hybrid untuk CCTV; signalling tetap lewat server, hanya media UDP yang langsung di LAN. Lewat domain tetap HLS.
+- **Reuse:** route `/api/frigate/events` dan `/api/frigate/events/[id]/[asset]` dipakai untuk daftar event dan klip; route baru di `/api/cctv/*` untuk sisanya.
+- **Aksi hapus** (event, ekspor) wajib cookie admin Pengaturan (`lereve_admin`, 30 menit), selain sesi login.
+- **Tes (D8 diganti):** vitest yang sudah ada, `src/lib/__tests__/cctv-*.test.ts`.
