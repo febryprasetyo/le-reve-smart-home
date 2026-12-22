@@ -70,8 +70,11 @@ export function mediaOffset(segs: Segment[], from: number, time: number): number
   return segs.reduce((sum, s) => sum + Math.max(0, Math.min(s.end, time) - Math.max(s.start, from)), 0);
 }
 
-/** Kebalikan `mediaOffset`. */
-export function wallTime(segs: Segment[], from: number, offset: number): number {
+/**
+ * Kebalikan `mediaOffset`. `recording`: jam ini masih direkam saat diputar, jadi video bisa
+ * melewati ujung segmen yang diketahui; waktunya diteruskan lurus, paling jauh sampai akhir jam.
+ */
+export function wallTime(segs: Segment[], from: number, offset: number, recording = false): number {
   let left = offset;
   let last: number | null = null;
   for (const s of segs) {
@@ -81,7 +84,8 @@ export function wallTime(segs: Segment[], from: number, offset: number): number 
     left -= s.end - start;
     last = s.end;
   }
-  return last ?? from + offset;
+  if (last === null) return from + offset;
+  return recording ? Math.min(last + left, from + 3600) : last;
 }
 
 /** Waktu terdekat yang ada rekamannya searah lompatan; null bila tidak ada lagi. */
@@ -99,6 +103,16 @@ export function adjacentEvent(starts: number[], current: number, direction: 1 | 
       ? sorted.find((s) => s > current + 0.5)
       : sorted.findLast((s) => s < current - EVENT_REPLAY_SEC);
   return found ?? null;
+}
+
+/**
+ * Waktu putar untuk "Event sebelumnya". Event yang mulai di celah ditempel mundur, karena
+ * menempel maju bisa melewati posisi sekarang sehingga tidak pernah bisa mundur.
+ */
+export function previousEventTarget(starts: number[], current: number, blocks: Segment[]): number | null {
+  const start = adjacentEvent(starts, current, -1);
+  // Tanpa rekaman sebelum event ini, event yang lebih awal juga tidak punya.
+  return start === null ? null : snapToRecording(blocks, start, -1);
 }
 
 /** Intensitas gerakan 0..1 per ember waktu, relatif terhadap puncak hari itu. */

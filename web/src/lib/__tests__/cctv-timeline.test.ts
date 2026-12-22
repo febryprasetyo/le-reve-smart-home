@@ -7,6 +7,7 @@ import {
   motionLevels,
   parseRecordings,
   positionToTime,
+  previousEventTarget,
   retentionDays,
   snapToRecording,
   vodUrl,
@@ -75,6 +76,12 @@ describe("VOD", () => {
     expect(wallTime(segs, 100, 999)).toBe(210);
     expect(wallTime([], 100, 5)).toBe(105);
   });
+  it("jam yang masih merekam diteruskan lurus melewati ujung yang diketahui", () => {
+    expect(wallTime(segs, 100, 14, true)).toBe(204);
+    expect(wallTime(segs, 100, 20, true)).toBe(210);
+    expect(wallTime(segs, 100, 35, true)).toBe(225);
+    expect(wallTime(segs, 100, 9999, true)).toBe(3700);
+  });
   it("menempel ke rekaman sesuai arah", () => {
     const day = [{ start: 100, end: 200 }, { start: 500, end: 600 }];
     expect(snapToRecording(day, 150, 1)).toBe(150);
@@ -93,6 +100,16 @@ describe("event, gerakan, retensi", () => {
     expect(adjacentEvent(starts, 260, -1)).toBe(200);
     expect(adjacentEvent(starts, 300, 1)).toBeNull();
     expect(adjacentEvent(starts, 100, -1)).toBeNull();
+  });
+  it("event sebelumnya di celah mundur ke rekaman sebelumnya", () => {
+    const blocks = [{ start: 100, end: 200 }, { start: 500, end: 600 }];
+    // Event 300 ada di celah: mundur ke ujung blok pertama, bukan maju ke 500.
+    expect(previousEventTarget([150, 300], 550, blocks)).toBe(190);
+    // Dari sana tekan lagi: harus terus mundur.
+    expect(previousEventTarget([150, 300], 190, blocks)).toBe(150);
+    expect(previousEventTarget([150, 300], 150, blocks)).toBeNull();
+    // Event tanpa rekaman sebelumnya dilewati.
+    expect(previousEventTarget([50], 550, blocks)).toBeNull();
   });
   it("intensitas gerakan per ember, dinormalkan", () => {
     const raw = [

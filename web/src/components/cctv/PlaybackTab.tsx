@@ -12,6 +12,7 @@ import {
   mergeSegments,
   motionLevels,
   parseRecordings,
+  previousEventTarget,
   retentionDays,
   snapToRecording,
   vodUrl,
@@ -55,9 +56,19 @@ type DayData = {
 };
 
 /** Jam yang sedang diputar; segmennya dibekukan agar pemetaan cocok dengan playlist yang dimuat. */
-type Playing = { hourStart: number; segments: Segment[]; offset: number; seek: number; attempt: number };
+type Playing = {
+  hourStart: number;
+  segments: Segment[];
+  offset: number;
+  seek: number;
+  attempt: number;
+  /** Jam ini masih direkam ketika playlist dimuat. */
+  recording: boolean;
+};
 
-function DayView({ camera, date, withEvents }: { camera: string; date: string; withEvents: boolean }) {
+type DayViewProps = { camera: string; cameraLabel: string; date: string; withEvents: boolean };
+
+function DayView({ camera, cameraLabel, date, withEvents }: DayViewProps) {
   const router = useRouter();
   const pathname = usePathname();
   const range = useMemo(() => dayRangeWib(date), [date]);
@@ -75,7 +86,7 @@ function DayView({ camera, date, withEvents }: { camera: string; date: string; w
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const window = `after=${range.start}&before=${range.end}`;
+    const query = `after=${range.start}&before=${range.end}`;
     const cam = encodeURIComponent(camera);
     let partial = false;
     // Penanda dan gerakan hanya pelengkap: gagalnya tidak menghalangi pemutaran.
@@ -85,9 +96,9 @@ function DayView({ camera, date, withEvents }: { camera: string; date: string; w
         return [];
       });
     Promise.all([
-      getJson(`api/${cam}/recordings?${window}`, signal),
-      withEvents ? optional(`api/review?cameras=${cam}&${window}`) : [],
-      optional(`api/review/activity/motion?cameras=${cam}&${window}&scale=${MOTION_SCALE_SEC}`),
+      getJson(`api/${cam}/recordings?${query}`, signal),
+      withEvents ? optional(`api/review?cameras=${cam}&${query}`) : [],
+      optional(`api/review/activity/motion?cameras=${cam}&${query}&scale=${MOTION_SCALE_SEC}`),
     ])
       .then(([recordings, review, motion]) => {
         if (signal.aborted) return;
@@ -108,16 +119,42 @@ function DayView({ camera, date, withEvents }: { camera: string; date: string; w
     return () => controller.abort();
   }, [camera, range, reload, withEvents]);
 
+  // Jam yang masih direkam: segmen diambil lagi saat playlist dipasang, agar posisi tidak membeku.
+  const liveHour = playing?.recording ? playing.hourStart : null;
+  const attempt = playing?.attempt;
+  useEffect(() => {
+    if (liveHour === null) return;
+    const controller = new AbortController();
+    const hourEnd = liveHour + 3600;
+    getJson(`api/${encodeURIComponent(camera)}/recordings?after=${liveHour}&before=${hourEnd}`, controller.signal)
+      .then((raw) => {
+        if (controller.signal.aborted) return;
+        const fresh = parseRecordings(raw).filter((s) => s.end > liveHour && s.start < hourEnd);
+        if (fresh.length === 0) return;
+        setPlaying((p) => (p && p.attempt === attempt ? { ...p, segments: fresh } : p));
+        setData((d) => {
+          if (!d) return d;
+          const others = d.segments.filter((s) => s.end <= liveHour || s.start >= hourEnd);
+          return { ...d, segments: [...others, ...fresh].sort((a, b) => a.start - b.start) };
+        });
+      })
+      // Gagal: posisi tetap diteruskan lurus dari segmen yang sudah ada.
+      .catch(() => {});
+    return () => controller.abort();
+  }, [camera, liveHour, attempt]);
+
   const loading = data?.key !== reload;
   const segments = data?.segments ?? [];
   const events = data?.events ?? [];
   const blocks = mergeSegments(segments);
   const endOf = (e: ReviewItem) => e.end ?? e.start + 10;
 
+  const nowSec = now ? Math.floor(now.getTime() / 1000) : range.end;
+
   const play = (time: number) => {
     const hourStart = Math.floor(time / 3600) * 3600;
     const hourEnd = hourStart + 3600;
-    if (!segments.some((s) => s.end > time && s.start < hourEnd)) {
+    if (!blocks.some((b) => b.end > time && b.start < hourEnd)) {
       setNotice(`Tidak ada rekaman pada ${wibTime(time)}`);
       return;
     }
@@ -134,6 +171,7 @@ function DayView({ camera, date, withEvents }: { camera: string; date: string; w
         offset: mediaOffset(list, hourStart, time),
         seek: (p?.seek ?? 0) + 1,
         attempt: (p?.attempt ?? 0) + (reuse ? 0 : 1),
+        recording: reuse ? p.recording : hourEnd > nowSec,
       };
     });
   };
@@ -145,12 +183,11 @@ function DayView({ camera, date, withEvents }: { camera: string; date: string; w
   };
 
   const starts = events.map((e) => e.start);
-  const previous = adjacentEvent(starts, position, -1);
+  const previous = previousEventTarget(starts, position, blocks);
   // Sebelum ada yang diputar, "berikutnya" mencakup event di awal hari.
   const next = adjacentEvent(starts, playing ? position : range.start - 1, 1);
 
   const selection = from !== null && to !== null && to > from ? { start: from, end: to } : null;
-  const nowSec = now ? Math.floor(now.getTime() / 1000) : range.end;
   const exportError =
     from === null || to === null
       ? null
@@ -196,8 +233,8 @@ function DayView({ camera, date, withEvents }: { camera: string; date: string; w
             startAt={playing.offset}
             seekId={playing.seek}
             playbackRate={rate}
-            label={`Rekaman kamera ${camera}`}
-            onTime={(s) => setPosition(wallTime(playing.segments, playing.hourStart, s))}
+            label={`Rekaman kamera ${cameraLabel}`}
+            onTime={(s) => setPosition(wallTime(playing.segments, playing.hourStart, s, playing.recording))}
             onFail={() => setFailed(true)}
           />
           {failed && (
@@ -336,7 +373,13 @@ export function PlaybackTab({ status }: { status: CctvStatus }) {
           className={field}
         />
       </div>
-      <DayView key={`${camera}|${date}`} camera={camera} date={date} withEvents={config.modules.frigateEvents} />
+      <DayView
+        key={`${camera}|${date}`}
+        camera={camera}
+        cameraLabel={cameras.find((c) => c.name === camera)?.label ?? camera}
+        date={date}
+        withEvents={config.modules.frigateEvents}
+      />
     </Glass>
   );
 }

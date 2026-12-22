@@ -17,7 +17,8 @@ export type HlsVideoProps = {
 
 export function HlsVideo({ src, playbackRate, startAt = 0, seekId = 0, label, onTime, onFail }: HlsVideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
-  const startRef = useRef(startAt);
+  // Posisi media terakhir: lompatan terakhir atau posisi putar.
+  const positionRef = useRef(startAt);
   const rateRef = useRef(playbackRate);
   const failRef = useRef(onFail);
   // Sebagian browser mengaku bisa memutar HLS tetapi gagal; setelah itu pakai hls.js.
@@ -28,7 +29,7 @@ export function HlsVideo({ src, playbackRate, startAt = 0, seekId = 0, label, on
   });
 
   useEffect(() => {
-    startRef.current = startAt;
+    positionRef.current = startAt;
     const video = ref.current;
     if (!video || video.readyState < HTMLMediaElement.HAVE_METADATA) return;
     video.currentTime = startAt;
@@ -49,13 +50,14 @@ export function HlsVideo({ src, playbackRate, startAt = 0, seekId = 0, label, on
     if (!video) return;
     const native = !nativeFailed && canPlayNativeHls(video);
     const onMetadata = () => {
-      video.currentTime = startRef.current;
+      video.currentTime = positionRef.current;
       video.playbackRate = rateRef.current;
     };
-    video.addEventListener("loadedmetadata", onMetadata);
+    // Sekali per pemasangan: recoverMediaError() memicu loadedmetadata lagi dan tidak boleh memutar ulang.
+    video.addEventListener("loadedmetadata", onMetadata, { once: true });
     const detach = attachHls(video, src, {
       native,
-      startPosition: startRef.current,
+      startPosition: positionRef.current,
       onFail: () => (native ? setNativeFailed(true) : failRef.current?.()),
     });
     return () => {
@@ -73,7 +75,9 @@ export function HlsVideo({ src, playbackRate, startAt = 0, seekId = 0, label, on
       onTimeUpdate={(e) => {
         const video = e.currentTarget;
         // Posisi sebelum data siap (0) bukan posisi yang sebenarnya.
-        if (!video.seeking && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) onTime?.(video.currentTime);
+        if (video.seeking || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+        positionRef.current = video.currentTime;
+        onTime?.(video.currentTime);
       }}
       className="aspect-video w-full rounded-2xl bg-black"
     />
