@@ -1,0 +1,20 @@
+# Rahasia
+.env*
+!.env.example
+**/.env*
+!**/.env.example
+
+# Dependensi dan build
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Data runtime (pengaturan berisi token)
+web/data/
+
+# Scratch alur kerja agen
+.superpowers/
+.claude/settings.local.json
+*.log

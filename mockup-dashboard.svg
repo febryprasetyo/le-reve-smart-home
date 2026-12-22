@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1260" viewBox="0 0 1440 1260" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#111a2e"/></linearGradient>
+    <linearGradient id="cam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3550"/><stop offset="1" stop-color="#151c2c"/></linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+    <linearGradient id="hum" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset=".4" stop-color="#22c55e"/><stop offset=".6" stop-color="#22c55e"/><stop offset="1" stop-color="#ef4444"/></linearGradient>
+    <linearGradient id="areaB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity=".35"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></linearGradient>
+    <style>
+      .card{fill:#161f33;stroke:#24304a;stroke-width:1}
+      .t{fill:#e5e9f2}.m{fill:#8b95ab}.s{font-size:13px}.h{font-size:15px;font-weight:600}
+      .fut{fill:none;stroke:#3a4763;stroke-width:1.5;stroke-dasharray:6 6}
+    </style>
+  </defs>
+  <rect width="1440" height="1260" fill="url(#bg)"/>
+
+  <!-- Sidebar -->
+  <rect x="0" y="0" width="84" height="1260" fill="#0d1424" stroke="#1d2740"/>
+  <rect x="22" y="24" width="40" height="40" rx="12" fill="url(#amber)"/>
+  <text x="42" y="50" text-anchor="middle" font-size="18" font-weight="700" fill="#0b1020">H</text>
+  <g fill="#8b95ab">
+    <rect x="22" y="110" width="40" height="40" rx="10" fill="#1e2a44"/><text x="42" y="136" text-anchor="middle" font-size="16" fill="#fbbf24">⌂</text>
+    <text x="42" y="196" text-anchor="middle" font-size="16">◉</text>
+    <text x="42" y="256" text-anchor="middle" font-size="16">☀</text>
+    <text x="42" y="316" text-anchor="middle" font-size="16">ϟ</text>
+    <text x="42" y="1220" text-anchor="middle" font-size="16">⚙</text>
+  </g>
+
+  <!-- Header -->
+  <text x="116" y="62" class="t" font-size="28" font-weight="700">Selamat malam 👋</text>
+  <text x="116" y="88" class="m" font-size="14">Selasa, 22 Desember 2026 · Berawan 27°C</text>
+  <g>
+    <rect x="1080" y="38" width="160" height="40" rx="20" fill="#161f33" stroke="#24304a"/>
+    <text x="1104" y="63" class="m s">⌕  Cari perangkat…</text>
+    <circle cx="1280" cy="58" r="20" fill="#161f33" stroke="#24304a"/><text x="1280" y="63" text-anchor="middle" class="m" font-size="14">🔔</text>
+    <circle cx="1328" cy="58" r="20" fill="#334155"/><text x="1328" y="63" text-anchor="middle" class="t" font-size="13" font-weight="600">EB</text>
+  </g>
+
+  <!-- Chips -->
+  <g font-size="13">
+    <rect x="116" y="112" width="150" height="36" rx="18" fill="#2a2412"/><circle cx="136" cy="130" r="5" fill="#fbbf24"/><text x="148" y="135" fill="#fcd34d">2 lampu nyala</text>
+    <rect x="276" y="112" width="110" height="36" rx="18" fill="#10263a"/><circle cx="296" cy="130" r="5" fill="#38bdf8"/><text x="308" y="135" fill="#7dd3fc">AC ON</text>
+    <rect x="396" y="112" width="132" height="36" rx="18" fill="#10291c"/><circle cx="416" cy="130" r="5" fill="#22c55e"/><text x="428" y="135" fill="#86efac">Lembap 58%</text>
+    <rect x="538" y="112" width="160" height="36" rx="18" fill="#331616"/><circle cx="558" cy="130" r="5" fill="#ef4444"/><text x="570" y="135" fill="#fca5a5">Gerakan · carport</text>
+    <rect x="708" y="112" width="138" height="36" rx="18" fill="#122a1c"/><text x="726" y="135" fill="#86efac">🛡 Aman · Armed</text>
+    <rect x="856" y="112" width="138" height="36" rx="18" fill="#141f3a"/><text x="874" y="135" fill="#a5b4fc">📶 Online · 18 ms</text>
+  </g>
+  <!-- Waktu sholat / next event strip -->
+  <g font-size="12">
+    <rect x="1010" y="112" width="314" height="36" rx="18" fill="#1d1a33" stroke="#2e2a52"/>
+    <text x="1028" y="135" fill="#c4b5fd">🕌 Isya 19:24</text>
+    <text x="1118" y="135" class="m">· 12 mnt lagi</text>
+    <text x="1306" y="135" text-anchor="end" fill="#8b95ab">📅 Rapat RT 20:00</text>
+  </g>
+
+  <!-- CCTV -->
+  <rect x="116" y="172" width="760" height="440" rx="20" class="card"/>
+  <text x="140" y="206" class="t h">CCTV · Carport &amp; Teras</text>
+  <rect x="770" y="190" width="84" height="24" rx="12" fill="#3b1111"/><circle cx="786" cy="202" r="4" fill="#ef4444"/><text x="796" y="207" font-size="12" fill="#fca5a5">LIVE</text>
+  <rect x="140" y="226" width="712" height="320" rx="14" fill="url(#cam)"/>
+  <!-- simple scene -->
+  <polygon points="140,546 852,546 852,430 620,380 360,380 140,450" fill="#1b2336"/>
+  <rect x="420" y="400" width="200" height="80" rx="18" fill="#26324d"/><rect x="440" y="376" width="150" height="40" rx="14" fill="#2f3d5c"/>
+  <circle cx="460" cy="482" r="16" fill="#0f1524"/><circle cx="590" cy="482" r="16" fill="#0f1524"/>
+  <rect x="660" y="390" width="44" height="72" rx="6" fill="none" stroke="#ef4444" stroke-width="2"/>
+  <text x="660" y="384" font-size="11" fill="#fca5a5">orang 92%</text>
+  <text x="156" y="250" font-size="12" fill="#cbd5e1">CAM-01 · 22/12/2026 19:12:08</text>
+  <g font-size="12">
+    <rect x="140" y="560" width="120" height="32" rx="10" fill="#1e2a44"/><text x="160" y="581" fill="#cbd5e1">📷 Snapshot</text>
+    <rect x="270" y="560" width="120" height="32" rx="10" fill="#1e2a44"/><text x="290" y="581" fill="#cbd5e1">⏪ Rekaman</text>
+    <rect x="400" y="560" width="120" height="32" rx="10" fill="#1e2a44"/><text x="420" y="581" fill="#cbd5e1">🔊 Bicara</text>
+    <text x="852" y="581" text-anchor="end" class="m">Gerakan terakhir: 2 menit lalu</text>
+  </g>
+
+  <!-- Lights -->
+  <rect x="900" y="172" width="424" height="440" rx="20" class="card"/>
+  <text x="924" y="206" class="t h">Lampu</text>
+  <text x="1300" y="206" text-anchor="end" font-size="12" fill="#f87171">Matikan semua</text>
+  <!-- lamp 1 on -->
+  <rect x="924" y="226" width="376" height="104" rx="16" fill="#2a2412"/>
+  <circle cx="960" cy="262" r="20" fill="url(#amber)"/><text x="960" y="268" text-anchor="middle" font-size="16">💡</text>
+  <text x="994" y="258" class="t h">Kamar Utama</text><text x="994" y="278" font-size="12" fill="#fcd34d">Nyala · 80% · 3000K</text>
+  <rect x="1240" y="250" width="44" height="24" rx="12" fill="#fbbf24"/><circle cx="1272" cy="262" r="9" fill="#fff"/>
+  <rect x="944" y="300" width="336" height="8" rx="4" fill="#3d3418"/><rect x="944" y="300" width="269" height="8" rx="4" fill="#fbbf24"/>
+  <!-- lamp 2 off -->
+  <rect x="924" y="346" width="376" height="104" rx="16" fill="#1a2439"/>
+  <circle cx="960" cy="382" r="20" fill="#2a3550"/><text x="960" y="388" text-anchor="middle" font-size="16" opacity=".5">💡</text>
+  <text x="994" y="378" class="t h">Kamar Anak</text><text x="994" y="398" class="m" font-size="12">Mati</text>
+  <rect x="1240" y="370" width="44" height="24" rx="12" fill="#334155"/><circle cx="1252" cy="382" r="9" fill="#94a3b8"/>
+  <rect x="944" y="420" width="336" height="8" rx="4" fill="#26324d"/>
+  <!-- lamp 3 on -->
+  <rect x="924" y="466" width="376" height="104" rx="16" fill="#2a2412"/>
+  <circle cx="960" cy="502" r="20" fill="url(#amber)"/><text x="960" y="508" text-anchor="middle" font-size="16">💡</text>
+  <text x="994" y="498" class="t h">Teras</text><text x="994" y="518" font-size="12" fill="#fcd34d">Nyala · 100% · otomatis 18:00</text>
+  <rect x="1240" y="490" width="44" height="24" rx="12" fill="#fbbf24"/><circle cx="1272" cy="502" r="9" fill="#fff"/>
+  <rect x="944" y="540" width="336" height="8" rx="4" fill="#fbbf24"/>
+  <text x="924" y="596" class="m" font-size="12">Total nyala hari ini: 6 j 24 m</text>
+
+  <!-- AC -->
+  <rect x="116" y="636" width="300" height="340" rx="20" class="card"/>
+  <text x="140" y="670" class="t h">AC Kamar Utama</text>
+  <path d="M 186 830 A 80 80 0 1 1 346 830" fill="none" stroke="#24304a" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 186 830 A 80 80 0 0 1 300 760" fill="none" stroke="#38bdf8" stroke-width="14" stroke-linecap="round"/>
+  <text x="266" y="818" text-anchor="middle" class="t" font-size="44" font-weight="700">24°</text>
+  <text x="266" y="842" text-anchor="middle" class="m s">Ruang 26.1°C</text>
+  <g font-size="13">
+    <circle cx="206" cy="890" r="18" fill="#1e2a44"/><text x="206" y="895" text-anchor="middle" class="t">−</text>
+    <circle cx="326" cy="890" r="18" fill="#1e2a44"/><text x="326" y="895" text-anchor="middle" class="t">+</text>
+    <rect x="140" y="926" width="60" height="30" rx="10" fill="#0e3a5a"/><text x="170" y="946" text-anchor="middle" fill="#7dd3fc">Cool</text>
+    <rect x="206" y="926" width="60" height="30" rx="10" fill="#1e2a44"/><text x="236" y="946" text-anchor="middle" class="m">Dry</text>
+    <rect x="272" y="926" width="60" height="30" rx="10" fill="#1e2a44"/><text x="302" y="946" text-anchor="middle" class="m">Fan</text>
+    <rect x="338" y="926" width="54" height="30" rx="10" fill="#1e2a44"/><text x="365" y="946" text-anchor="middle" fill="#f87171">Off</text>
+  </g>
+
+  <!-- Humidity -->
+  <rect x="436" y="636" width="300" height="340" rx="20" class="card"/>
+  <text x="460" y="670" class="t h">Kelembapan</text>
+  <text x="460" y="740" class="t" font-size="56" font-weight="700">58<tspan font-size="24" class="m">%</tspan></text>
+  <text x="460" y="766" font-size="13" fill="#86efac">● Ideal (40–60%)</text>
+  <rect x="460" y="790" width="252" height="10" rx="5" fill="url(#hum)"/>
+  <circle cx="606" cy="795" r="9" fill="#fff" stroke="#0b1020" stroke-width="3"/>
+  <g class="m" font-size="11"><text x="460" y="818">0</text><text x="555" y="818">40</text><text x="606" y="818">60</text><text x="700" y="818">100</text></g>
+  <rect x="460" y="840" width="252" height="112" rx="14" fill="#102a24"/>
+  <text x="476" y="866" font-size="12" fill="#5eead4" font-weight="600">💡 SARAN</text>
+  <text x="476" y="890" class="t s">Kelembapan ideal.</text>
+  <text x="476" y="910" class="m" font-size="12">Jika &gt; 70%, nyalakan AC mode</text>
+  <text x="476" y="928" class="m" font-size="12">Dry untuk cegah jamur.</text>
+
+  <!-- Chart -->
+  <rect x="756" y="636" width="568" height="190" rx="20" class="card"/>
+  <text x="780" y="670" class="t h">Suhu &amp; Kelembapan · 24 jam</text>
+  <g font-size="11"><circle cx="1180" cy="666" r="4" fill="#fb923c"/><text x="1190" y="670" class="m">Suhu</text><circle cx="1236" cy="666" r="4" fill="#38bdf8"/><text x="1246" y="670" class="m">Lembap</text></g>
+  <g stroke="#24304a"><line x1="780" y1="700" x2="1300" y2="700"/><line x1="780" y1="740" x2="1300" y2="740"/><line x1="780" y1="780" x2="1300" y2="780"/></g>
+  <path d="M780 760 C 840 750, 880 720, 940 730 S 1040 770, 1100 750 S 1220 710, 1300 735 L1300 800 L780 800 Z" fill="url(#areaB)"/>
+  <path d="M780 760 C 840 750, 880 720, 940 730 S 1040 770, 1100 750 S 1220 710, 1300 735" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+  <path d="M780 770 C 860 772, 900 740, 980 712 S 1100 705, 1160 735 S 1260 770, 1300 765" fill="none" stroke="#fb923c" stroke-width="2.5"/>
+  <g class="m" font-size="11"><text x="780" y="816">00</text><text x="905" y="816">06</text><text x="1035" y="816">12</text><text x="1165" y="816">18</text><text x="1280" y="816">now</text></g>
+
+  <!-- Future slots -->
+  <rect x="756" y="846" width="176" height="130" rx="20" class="fut"/>
+  <text x="844" y="900" text-anchor="middle" font-size="22" class="m">❄</text>
+  <text x="844" y="926" text-anchor="middle" class="m s">AC Kamar Anak</text>
+  <text x="844" y="946" text-anchor="middle" font-size="11" fill="#5b6882">segera hadir</text>
+  <rect x="952" y="846" width="176" height="130" rx="20" class="fut"/>
+  <text x="1040" y="900" text-anchor="middle" font-size="22" class="m">📺</text>
+  <text x="1040" y="926" text-anchor="middle" class="m s">Smart TV</text>
+  <text x="1040" y="946" text-anchor="middle" font-size="11" fill="#5b6882">segera hadir</text>
+  <!-- Jadwal sholat -->
+  <rect x="1148" y="846" width="176" height="130" rx="20" class="card"/>
+  <text x="1164" y="872" class="t" font-size="13" font-weight="600">🕌 Jadwal Sholat</text>
+  <g font-size="12">
+    <text x="1164" y="896" class="m">Subuh</text><text x="1308" y="896" text-anchor="end" class="m">04:13</text>
+    <text x="1164" y="914" class="m">Dzuhur</text><text x="1308" y="914" text-anchor="end" class="m">11:52</text>
+    <text x="1164" y="932" class="m">Ashar</text><text x="1308" y="932" text-anchor="end" class="m">15:17</text>
+    <text x="1164" y="950" class="m">Maghrib</text><text x="1308" y="950" text-anchor="end" class="m">18:09</text>
+    <rect x="1158" y="955" width="156" height="18" rx="6" fill="#2e2a52"/>
+    <text x="1164" y="968" fill="#c4b5fd" font-weight="600">Isya</text><text x="1308" y="968" text-anchor="end" fill="#c4b5fd" font-weight="600">19:24</text>
+  </g>
+
+  <!-- Cuaca Jakarta -->
+  <rect x="116" y="1000" width="760" height="236" rx="20" class="card"/>
+  <text x="140" y="1034" class="t h">Cuaca · Jakarta Selatan</text>
+  <text x="852" y="1034" text-anchor="end" class="m" font-size="11">BMKG · update 19:00</text>
+  <text x="140" y="1110" font-size="54">⛈</text>
+  <text x="216" y="1104" class="t" font-size="48" font-weight="700">27°</text>
+  <text x="216" y="1128" class="m s">Terasa 31° · Hujan petir</text>
+  <g font-size="12">
+    <text x="420" y="1072" class="m">Lembap luar</text><text x="420" y="1094" class="t" font-size="18" font-weight="600">86%</text>
+    <text x="540" y="1072" class="m">Angin</text><text x="540" y="1094" class="t" font-size="18" font-weight="600">12 km/j</text>
+    <text x="660" y="1072" class="m">Peluang hujan</text><text x="660" y="1094" fill="#38bdf8" font-size="18" font-weight="600">80%</text>
+  </g>
+  <g font-size="11" text-anchor="middle">
+    <text x="440" y="1124" class="m">20:00</text><text x="440" y="1142">🌧</text><text x="440" y="1160" class="t">26°</text>
+    <text x="520" y="1124" class="m">21:00</text><text x="520" y="1142">⛈</text><text x="520" y="1160" class="t">26°</text>
+    <text x="600" y="1124" class="m">22:00</text><text x="600" y="1142">🌧</text><text x="600" y="1160" class="t">25°</text>
+    <text x="680" y="1124" class="m">23:00</text><text x="680" y="1142">☁</text><text x="680" y="1160" class="t">25°</text>
+    <text x="760" y="1124" class="m">00:00</text><text x="760" y="1142">☁</text><text x="760" y="1160" class="t">25°</text>
+  </g>
+  <rect x="140" y="1178" width="712" height="40" rx="12" fill="#2b1d0e" stroke="#7c4a12"/>
+  <text x="158" y="1203" font-size="13" fill="#fdba74">⚠ Hujan lebat ±20 menit lagi — cek carport &amp; teras. Lampu teras akan otomatis menyala.</text>
+
+  <!-- Watt meter (future) -->
+  <rect x="900" y="1000" width="424" height="236" rx="20" class="fut"/>
+  <text x="924" y="1034" class="t h">Daya Listrik</text>
+  <rect x="1222" y="1018" width="78" height="22" rx="11" fill="#1e2a44"/><text x="1261" y="1033" text-anchor="middle" font-size="11" class="m">SEGERA</text>
+  <path d="M 950 1180 A 80 80 0 0 1 1110 1180" fill="none" stroke="#24304a" stroke-width="16" stroke-linecap="round"/>
+  <path d="M 950 1180 A 80 80 0 0 1 1030 1100" fill="none" stroke="#22c55e" stroke-width="16" stroke-linecap="round" opacity=".55"/>
+  <path d="M 1030 1100 A 80 80 0 0 1 1087 1123" fill="none" stroke="#eab308" stroke-width="16" opacity=".55"/>
+  <text x="1030" y="1170" text-anchor="middle" class="t" font-size="30" font-weight="700" opacity=".6">— W</text>
+  <text x="1030" y="1200" text-anchor="middle" class="m" font-size="11">dari 2.200 VA</text>
+  <g font-size="12">
+    <text x="1140" y="1090" class="m">Hari ini</text><text x="1140" y="1112" class="t" font-size="18" font-weight="600" opacity=".6">— kWh</text>
+    <text x="1140" y="1144" class="m">Estimasi biaya</text><text x="1140" y="1166" fill="#fcd34d" font-size="18" font-weight="600" opacity=".6">Rp —</text>
+    <text x="1140" y="1196" class="m" font-size="11">Tarif Rp1.444,70/kWh</text>
+  </g>
+</svg>

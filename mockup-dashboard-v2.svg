@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200" font-family="Plus Jakarta Sans, Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1d26"/><stop offset=".55" stop-color="#23212a"/><stop offset="1" stop-color="#2b1d17"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".11"/><stop offset="1" stop-color="#ffffff" stop-opacity=".04"/></linearGradient>
+    <linearGradient id="glassOn" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24" stop-opacity=".28"/><stop offset="1" stop-color="#f97316" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fcd34d"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2435"/><stop offset="1" stop-color="#2c2a33"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3029"/><stop offset="1" stop-color="#17130f"/></linearGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></linearGradient>
+    <linearGradient id="hum" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset=".4" stop-color="#34d399"/><stop offset=".6" stop-color="#34d399"/><stop offset="1" stop-color="#ef4444"/></linearGradient>
+    <clipPath id="camClip"><rect x="640" y="160" width="890" height="460" rx="28"/></clipPath>
+    <style>
+      .g{fill:url(#glass);stroke:#ffffff;stroke-opacity:.13;stroke-width:1.2}
+      .w{fill:#f5f3ef}.m{fill:#a8a39b}.d{fill:#6f6a63}
+      .h{font-size:20px;font-weight:600}.s{font-size:13px}.xs{font-size:11px}
+      .pill{fill:#ffffff;fill-opacity:.08;stroke:#fff;stroke-opacity:.12}
+      .fut{fill:#ffffff;fill-opacity:.03;stroke:#fff;stroke-opacity:.22;stroke-width:1.4;stroke-dasharray:7 7}
+    </style>
+  </defs>
+
+  <!-- Background with blurred warm lights -->
+  <rect width="1600" height="1200" fill="url(#bg)"/>
+  <g filter="url(#blur)" opacity=".85">
+    <circle cx="1350" cy="980" r="230" fill="#c2410c"/>
+    <circle cx="1450" cy="250" r="150" fill="#b45309"/>
+    <circle cx="250" cy="1050" r="200" fill="#7c2d12"/>
+    <circle cx="300" cy="200" r="180" fill="#1e3a5f"/>
+    <circle cx="900" cy="650" r="200" fill="#3b2a1e"/>
+  </g>
+
+  <!-- Outer glass frame -->
+  <rect x="40" y="40" width="1520" height="1120" rx="40" fill="#ffffff" fill-opacity=".04" stroke="#fff" stroke-opacity=".1"/>
+
+  <!-- ================= TOP BAR ================= -->
+  <g>
+    <path d="M86 98 L104 82 L122 98 V116 H86 Z" fill="none" stroke="url(#acc)" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="104" cy="104" r="4" fill="#fbbf24"/>
+    <text x="136" y="112" class="w" font-size="26" font-weight="700">Rumah<tspan fill="#fbbf24">Ku</tspan></text>
+  </g>
+  <!-- status chips -->
+  <g font-size="13">
+    <rect x="330" y="76" width="140" height="44" rx="22" class="pill"/><circle cx="352" cy="98" r="5" fill="#fbbf24"/><text x="366" y="103" class="w">2 lampu nyala</text>
+    <rect x="480" y="76" width="122" height="44" rx="22" class="pill"/><circle cx="502" cy="98" r="5" fill="#34d399"/><text x="516" y="103" class="w">Aman · Armed</text>
+    <rect x="612" y="76" width="122" height="44" rx="22" class="pill"/><circle cx="634" cy="98" r="5" fill="#60a5fa"/><text x="648" y="103" class="w">Online 18 ms</text>
+    <rect x="744" y="76" width="148" height="44" rx="22" class="pill"/><circle cx="766" cy="98" r="5" fill="#ef4444"/><text x="780" y="103" class="w">Gerakan carport</text>
+    <rect x="902" y="76" width="250" height="44" rx="22" fill="#fbbf24" fill-opacity=".14" stroke="#fbbf24" stroke-opacity=".35"/>
+    <text x="924" y="103" fill="#fcd34d">🕌 Isya 19:24</text><text x="1018" y="103" class="m">· 12 mnt  ·  📅 Rapat 20:00</text>
+  </g>
+  <g>
+    <circle cx="1210" cy="98" r="24" class="pill"/><circle cx="1206" cy="94" r="7" fill="none" stroke="#f5f3ef" stroke-width="2"/><line x1="1211" y1="99" x2="1217" y2="105" stroke="#f5f3ef" stroke-width="2"/>
+    <circle cx="1266" cy="98" r="24" class="pill"/><text x="1266" y="104" text-anchor="middle" font-size="16">🔔</text><circle cx="1278" cy="84" r="5" fill="#ef4444"/>
+    <rect x="1304" y="74" width="216" height="48" rx="24" class="pill"/>
+    <circle cx="1330" cy="98" r="18" fill="url(#acc)"/><text x="1330" y="104" text-anchor="middle" font-size="13" font-weight="700" fill="#1a1d26">EB</text>
+    <text x="1358" y="94" class="w" font-size="14" font-weight="600">Selamat malam</text>
+    <text x="1358" y="111" class="m xs">Selasa, 22 Des 2026</text>
+    <text x="1500" y="103" class="m" font-size="12">▾</text>
+  </g>
+
+  <!-- ================= LEFT RAIL ================= -->
+  <rect x="64" y="300" width="92" height="420" rx="46" class="g"/>
+  <circle cx="110" cy="352" r="34" fill="url(#acc)"/>
+  <path d="M96 356 L110 343 L124 356 V368 H96 Z" fill="none" stroke="#1a1d26" stroke-width="2.6" stroke-linejoin="round"/>
+  <g fill="none" stroke="#e7e2da" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="110" cy="444" r="32" fill="#fff" fill-opacity=".06" stroke="none"/>
+    <rect x="96" y="436" width="22" height="16" rx="3"/><path d="M118 441 l8 -4 v14 l-8 -4"/>
+    <circle cx="110" cy="536" r="32" fill="#fff" fill-opacity=".06" stroke="none"/>
+    <path d="M113 520 l-10 18 h9 l-3 14 l11 -19 h-9 z"/>
+    <circle cx="110" cy="628" r="32" fill="#fff" fill-opacity=".06" stroke="none"/>
+    <circle cx="110" cy="628" r="7"/><path d="M110 612 v4 M110 640 v4 M94 628 h4 M122 628 h4 M99 617 l3 3 M118 636 l3 3 M121 617 l-3 3 M102 636 l-3 3"/>
+  </g>
+
+  <!-- ================= WEATHER ================= -->
+  <rect x="180" y="160" width="440" height="340" rx="32" class="g"/>
+  <text x="208" y="198" class="m s">📍 Jakarta Selatan · BMKG</text>
+  <text x="592" y="198" text-anchor="end" class="d xs">update 19:00</text>
+  <text x="208" y="268" font-size="52">⛈</text>
+  <text x="282" y="262" class="w" font-size="54" font-weight="600">27<tspan font-size="24" class="m" dy="-22">°C</tspan></text>
+  <text x="284" y="286" class="m s">Terasa 31° · Hujan petir</text>
+  <g>
+    <circle cx="228" cy="330" r="20" class="pill"/><text x="228" y="335" text-anchor="middle" font-size="14">💧</text>
+    <text x="256" y="328" class="w" font-size="18" font-weight="600">86%</text><text x="256" y="344" class="m xs">Lembap luar</text>
+    <circle cx="358" cy="330" r="20" class="pill"/><text x="358" y="335" text-anchor="middle" font-size="14">🌬</text>
+    <text x="386" y="328" class="w" font-size="18" font-weight="600">12 km/j</text><text x="386" y="344" class="m xs">Angin</text>
+    <circle cx="492" cy="330" r="20" class="pill"/><text x="492" y="335" text-anchor="middle" font-size="14">☔</text>
+    <text x="520" y="328" fill="#7dd3fc" font-size="18" font-weight="600">80%</text><text x="520" y="344" class="m xs">Peluang hujan</text>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <rect x="200" y="368" width="94" height="66" rx="16" fill="#fff" fill-opacity=".1"/>
+    <text x="247" y="388" class="w">20:00</text><text x="247" y="408">🌧</text><text x="247" y="426" class="w">26°</text>
+    <text x="347" y="388" class="m">21:00</text><text x="347" y="408">⛈</text><text x="347" y="426" class="m">26°</text>
+    <text x="447" y="388" class="m">22:00</text><text x="447" y="408">🌧</text><text x="447" y="426" class="m">25°</text>
+    <text x="547" y="388" class="m">Besok</text><text x="547" y="408">⛅</text><text x="547" y="426" class="m">32°|25°</text>
+  </g>
+  <rect x="200" y="446" width="400" height="38" rx="19" fill="#f97316" fill-opacity=".18" stroke="#f97316" stroke-opacity=".5"/>
+  <text x="220" y="470" font-size="12.5" fill="#fdba74">⚠ Hujan lebat ±20 mnt — cek carport &amp; teras</text>
+
+  <!-- ================= AC ================= -->
+  <rect x="180" y="520" width="440" height="610" rx="32" class="g"/>
+  <circle cx="220" cy="566" r="22" class="pill"/><text x="220" y="572" text-anchor="middle" font-size="16">❄</text>
+  <text x="256" y="562" class="w h">Air Conditioner</text>
+  <text x="256" y="582" class="m s">Kamar Utama ▾</text>
+  <rect x="534" y="550" width="56" height="30" rx="15" fill="url(#acc)"/><circle cx="574" cy="565" r="11" fill="#fff"/>
+  <!-- dial -->
+  <circle cx="400" cy="800" r="118" fill="#fff" fill-opacity=".04"/>
+  <path d="M293.9 926 A150 150 0 1 1 506.1 926" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="10" stroke-linecap="round"/>
+  <path d="M308 912 A130 130 0 1 1 492 912" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="10" stroke-dasharray="1.5 9"/>
+  <path d="M293.9 926 A150 150 0 0 1 448.8 678.2" fill="none" stroke="url(#acc)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="448.8" cy="678.2" r="20" fill="#f97316" filter="url(#glow)" opacity=".7"/>
+  <circle cx="448.8" cy="678.2" r="11" fill="#fff" stroke="#f97316" stroke-width="5"/>
+  <text x="400" y="768" text-anchor="middle" class="m" font-size="15">Cooling to</text>
+  <text x="400" y="830" text-anchor="middle" class="w" font-size="64" font-weight="600">24.0°</text>
+  <text x="400" y="858" text-anchor="middle" class="m s">Ruang 26.1°C · ± 9 mnt</text>
+  <text x="280" y="960" text-anchor="middle" class="m s">16°</text><text x="520" y="960" text-anchor="middle" class="m s">30°</text>
+  <circle cx="350" cy="930" r="26" class="pill"/><text x="350" y="937" text-anchor="middle" class="w" font-size="22">−</text>
+  <circle cx="450" cy="930" r="26" class="pill"/><text x="450" y="937" text-anchor="middle" class="w" font-size="22">+</text>
+  <g text-anchor="middle" font-size="12">
+    <rect x="204" y="1010" width="92" height="96" rx="20" fill="url(#glassOn)" stroke="#fbbf24" stroke-opacity=".4"/>
+    <text x="250" y="1052" font-size="22">❄</text><text x="250" y="1084" fill="#fcd34d">Cool</text>
+    <rect x="306" y="1010" width="92" height="96" rx="20" class="pill"/>
+    <text x="352" y="1052" font-size="22">💧</text><text x="352" y="1084" class="m">Dry</text>
+    <rect x="408" y="1010" width="92" height="96" rx="20" class="pill"/>
+    <text x="454" y="1052" font-size="22">🌀</text><text x="454" y="1084" class="m">Fan</text>
+    <rect x="510" y="1010" width="88" height="96" rx="20" class="pill"/>
+    <text x="554" y="1052" font-size="22">🌙</text><text x="554" y="1084" class="m">Sleep</text>
+  </g>
+
+  <!-- ================= CAMERA ================= -->
+  <g clip-path="url(#camClip)">
+    <rect x="640" y="160" width="890" height="460" fill="url(#sky)"/>
+    <!-- house facade -->
+    <rect x="640" y="250" width="890" height="250" fill="#2a2622"/>
+    <rect x="640" y="236" width="890" height="22" fill="#3a332c"/>
+    <g fill="#4a3d31">
+      <rect x="700" y="258" width="10" height="242"/><rect x="1050" y="258" width="10" height="242"/><rect x="1460" y="258" width="10" height="242"/>
+    </g>
+    <!-- window w warm light -->
+    <rect x="1110" y="300" width="160" height="130" rx="6" fill="#f59e0b" opacity=".55"/>
+    <rect x="1110" y="300" width="160" height="130" rx="6" fill="none" stroke="#3a332c" stroke-width="6"/>
+    <line x1="1190" y1="300" x2="1190" y2="430" stroke="#3a332c" stroke-width="5"/>
+    <!-- door -->
+    <rect x="1320" y="320" width="90" height="180" rx="4" fill="#5b4330"/><circle cx="1396" cy="410" r="4" fill="#fbbf24"/>
+    <!-- ceiling lamps glow -->
+    <g><circle cx="860" cy="262" r="40" fill="#fbbf24" filter="url(#glow)" opacity=".8"/><circle cx="860" cy="262" r="7" fill="#fff7d6"/>
+       <circle cx="1240" cy="262" r="40" fill="#fbbf24" filter="url(#glow)" opacity=".8"/><circle cx="1240" cy="262" r="7" fill="#fff7d6"/></g>
+    <!-- floor -->
+    <rect x="640" y="500" width="890" height="120" fill="url(#floor)"/>
+    <ellipse cx="860" cy="510" rx="200" ry="30" fill="#fbbf24" opacity=".12" filter="url(#soft)"/>
+    <!-- car -->
+    <path d="M740 520 Q760 440 840 436 H930 Q990 438 1010 486 L1030 492 Q1040 500 1038 524 H740 Z" fill="#2f3a4d"/>
+    <path d="M790 480 Q805 450 845 448 H900 Q935 450 952 480 Z" fill="#9fb3cf" opacity=".35"/>
+    <circle cx="800" cy="526" r="24" fill="#0f0d0b"/><circle cx="800" cy="526" r="10" fill="#4b5563"/>
+    <circle cx="978" cy="526" r="24" fill="#0f0d0b"/><circle cx="978" cy="526" r="10" fill="#4b5563"/>
+    <!-- plant -->
+    <rect x="1080" y="470" width="30" height="34" rx="4" fill="#4a3d31"/><circle cx="1095" cy="456" r="22" fill="#2f4a33"/>
+    <!-- detection box -->
+    <rect x="1150" y="400" width="50" height="104" rx="6" fill="none" stroke="#ef4444" stroke-width="2.5"/>
+    <rect x="1150" y="380" width="88" height="20" rx="5" fill="#ef4444"/><text x="1158" y="394" font-size="11" fill="#fff" font-weight="600">Orang 92%</text>
+    <rect x="640" y="160" width="890" height="460" fill="url(#fade)"/>
+  </g>
+  <rect x="640" y="160" width="890" height="460" rx="28" fill="none" stroke="#fff" stroke-opacity=".16"/>
+  <!-- camera tabs -->
+  <rect x="664" y="184" width="430" height="52" rx="26" fill="#000" fill-opacity=".35" stroke="#fff" stroke-opacity=".14"/>
+  <rect x="670" y="190" width="120" height="40" rx="20" fill="#fff" fill-opacity=".16"/>
+  <g font-size="15"><text x="730" y="216" text-anchor="middle" class="w" font-weight="600">Carport</text>
+  <text x="840" y="216" text-anchor="middle" class="m">Teras</text>
+  <text x="930" y="216" text-anchor="middle" class="m">Semua</text>
+  <text x="1030" y="216" text-anchor="middle" class="d">+ Kamera</text></g>
+  <text x="1506" y="214" text-anchor="end" class="w xs" opacity=".8">CAM-01 · 19:12:08</text>
+  <!-- bottom controls -->
+  <g font-size="14">
+    <rect x="664" y="556" width="96" height="44" rx="22" fill="#000" fill-opacity=".4" stroke="#fff" stroke-opacity=".15"/><circle cx="688" cy="578" r="6" fill="#ef4444"/><text x="702" y="583" class="w">Live</text>
+    <text x="780" y="583" class="m s">Gerakan terakhir 2 mnt lalu</text>
+    <rect x="1124" y="556" width="120" height="44" rx="22" fill="#000" fill-opacity=".4" stroke="#fff" stroke-opacity=".15"/><text x="1184" y="583" text-anchor="middle" class="w">📷 Snapshot</text>
+    <rect x="1254" y="556" width="116" height="44" rx="22" fill="#000" fill-opacity=".4" stroke="#fff" stroke-opacity=".15"/><text x="1312" y="583" text-anchor="middle" class="w">⏺ Rekaman</text>
+    <rect x="1380" y="556" width="126" height="44" rx="22" fill="#000" fill-opacity=".4" stroke="#fff" stroke-opacity=".15"/><text x="1443" y="583" text-anchor="middle" class="w">⛶ Full Screen</text>
+  </g>
+
+  <!-- ================= DEVICE TILES ================= -->
+  <!-- Kamar Utama ON -->
+  <rect x="640" y="640" width="190" height="235" rx="28" fill="url(#glassOn)" stroke="#fbbf24" stroke-opacity=".35"/>
+  <circle cx="680" cy="684" r="24" fill="#fbbf24" fill-opacity=".25"/><text x="680" y="691" text-anchor="middle" font-size="18">💡</text>
+  <rect x="762" y="670" width="48" height="28" rx="14" fill="url(#acc)"/><circle cx="796" cy="684" r="10" fill="#fff"/>
+  <text x="662" y="790" class="w" font-size="17" font-weight="600">Kamar Utama</text>
+  <text x="662" y="810" fill="#fcd34d" class="xs">Nyala · 80% · 3000K</text>
+  <rect x="662" y="836" width="146" height="6" rx="3" fill="#fff" fill-opacity=".15"/><rect x="662" y="836" width="117" height="6" rx="3" fill="url(#acc)"/>
+  <circle cx="779" cy="839" r="8" fill="#fff"/>
+  <!-- Kamar Anak OFF -->
+  <rect x="850" y="640" width="190" height="235" rx="28" class="g"/>
+  <circle cx="890" cy="684" r="24" class="pill"/><text x="890" y="691" text-anchor="middle" font-size="18" opacity=".5">💡</text>
+  <rect x="972" y="670" width="48" height="28" rx="14" fill="#fff" fill-opacity=".14"/><circle cx="986" cy="684" r="10" fill="#a8a39b"/>
+  <text x="872" y="790" class="w" font-size="17" font-weight="600">Kamar Anak</text>
+  <text x="872" y="810" class="m xs">Mati · terakhir 21:30</text>
+  <rect x="872" y="836" width="146" height="6" rx="3" fill="#fff" fill-opacity=".1"/>
+  <!-- Teras ON -->
+  <rect x="640" y="895" width="190" height="235" rx="28" fill="url(#glassOn)" stroke="#fbbf24" stroke-opacity=".35"/>
+  <circle cx="680" cy="939" r="24" fill="#fbbf24" fill-opacity=".25"/><text x="680" y="946" text-anchor="middle" font-size="18">🏮</text>
+  <rect x="762" y="925" width="48" height="28" rx="14" fill="url(#acc)"/><circle cx="796" cy="939" r="10" fill="#fff"/>
+  <text x="662" y="1045" class="w" font-size="17" font-weight="600">Teras</text>
+  <text x="662" y="1065" fill="#fcd34d" class="xs">Nyala · auto 18:00–05:00</text>
+  <rect x="662" y="1091" width="146" height="6" rx="3" fill="url(#acc)"/>
+  <!-- Smart TV future -->
+  <rect x="850" y="895" width="190" height="235" rx="28" class="fut"/>
+  <circle cx="890" cy="939" r="24" class="pill"/><text x="890" y="946" text-anchor="middle" font-size="18" opacity=".6">📺</text>
+  <rect x="946" y="926" width="74" height="24" rx="12" fill="#fff" fill-opacity=".08"/><text x="983" y="942" text-anchor="middle" class="m xs">SEGERA</text>
+  <text x="872" y="1045" class="w" font-size="17" font-weight="600" opacity=".7">Smart TV</text>
+  <text x="872" y="1065" class="m xs">+ AC Kamar Anak</text>
+  <text x="872" y="1100" class="d xs">Slot perangkat baru</text>
+
+  <!-- ================= HUMIDITY ================= -->
+  <rect x="1060" y="640" width="230" height="235" rx="28" class="g"/>
+  <text x="1084" y="676" class="m s">💧 Kelembapan dalam</text>
+  <text x="1084" y="742" class="w" font-size="52" font-weight="600">58<tspan font-size="22" class="m">%</tspan></text>
+  <text x="1084" y="766" fill="#6ee7b7" class="xs">● Ideal (40–60%)</text>
+  <rect x="1084" y="790" width="182" height="8" rx="4" fill="url(#hum)"/>
+  <circle cx="1189" cy="794" r="8" fill="#fff" stroke="#1a1d26" stroke-width="3"/>
+  <text x="1084" y="832" class="m xs">Saran: aman. Jika &gt;70%,</text>
+  <text x="1084" y="848" class="m xs">nyalakan AC mode Dry.</text>
+
+  <!-- ================= PRAYER ================= -->
+  <rect x="1060" y="895" width="230" height="235" rx="28" class="g"/>
+  <text x="1084" y="931" class="m s">🕌 Jadwal Sholat</text>
+  <g font-size="13">
+    <text x="1084" y="962" class="m">Subuh</text><text x="1266" y="962" text-anchor="end" class="m">04:13</text>
+    <text x="1084" y="988" class="m">Dzuhur</text><text x="1266" y="988" text-anchor="end" class="m">11:52</text>
+    <text x="1084" y="1014" class="m">Ashar</text><text x="1266" y="1014" text-anchor="end" class="m">15:17</text>
+    <text x="1084" y="1040" class="m">Maghrib</text><text x="1266" y="1040" text-anchor="end" class="m">18:09</text>
+    <rect x="1074" y="1052" width="202" height="30" rx="15" fill="url(#acc)"/>
+    <text x="1090" y="1072" fill="#1a1d26" font-weight="700">Isya</text><text x="1260" y="1072" text-anchor="end" fill="#1a1d26" font-weight="700">19:24</text>
+  </g>
+  <text x="1084" y="1110" class="d xs">Islamic Prayer Times · Kemenag</text>
+
+  <!-- ================= POWER (future) ================= -->
+  <rect x="1310" y="640" width="220" height="490" rx="28" class="fut"/>
+  <text x="1334" y="678" class="w" font-size="17" font-weight="600">Daya Listrik</text>
+  <rect x="1334" y="690" width="70" height="22" rx="11" fill="#fff" fill-opacity=".08"/><text x="1369" y="705" text-anchor="middle" class="m xs">SEGERA</text>
+  <text x="1334" y="762" class="w" font-size="34" font-weight="600" opacity=".55">— W</text>
+  <text x="1334" y="784" class="m xs">dari 2.200 VA</text>
+  <text x="1334" y="818" class="m xs">Biaya hari ini</text>
+  <text x="1334" y="842" fill="#fcd34d" font-size="20" font-weight="600" opacity=".7">Rp —</text>
+  <!-- bars -->
+  <g>
+    <rect x="1340" y="940" width="16" height="110" rx="8" fill="#fff" fill-opacity=".1"/>
+    <rect x="1368" y="910" width="16" height="140" rx="8" fill="#fff" fill-opacity=".1"/>
+    <rect x="1396" y="960" width="16" height="90" rx="8" fill="#fff" fill-opacity=".1"/>
+    <rect x="1424" y="890" width="16" height="160" rx="8" fill="#fff" fill-opacity=".1"/>
+    <rect x="1452" y="925" width="16" height="125" rx="8" fill="#fff" fill-opacity=".1"/>
+    <rect x="1480" y="870" width="16" height="180" rx="8" fill="url(#acc)" opacity=".55"/>
+  </g>
+  <g class="d xs" text-anchor="middle"><text x="1348" y="1074">Jul</text><text x="1376" y="1074">Agu</text><text x="1404" y="1074">Sep</text><text x="1432" y="1074">Okt</text><text x="1460" y="1074">Nov</text><text x="1488" y="1074" fill="#fcd34d">Des</text></g>
+  <text x="1334" y="1108" class="d xs">kWh / bulan (contoh)</text>
+</svg>

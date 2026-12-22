@@ -1,0 +1,348 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+/* Beranda satu layar tanpa scroll: hanya bila layar cukup lebar DAN cukup tinggi agar tidak ada kartu terpotong. */
+@custom-variant fit (@media (min-width: 1280px) and (min-height: 860px));
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cormorant), "Cormorant Garamond", Garamond, Georgia, serif;
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-muted: var(--ink-muted);
+  --color-chip: var(--chip);
+  --color-chip-soft: var(--chip-soft);
+  --color-track: var(--track);
+  --color-track-strong: var(--track-strong);
+  /* Teks di atas foto/kamera: selalu putih di kedua tema. */
+  --color-on-media: #ffffff;
+}
+
+/*
+ * Palet "Paris": ivory & greige dinding Haussmann, tinta biru-arang untuk teks,
+ * aksen emas sampanye seperti kuningan lampu dan Menara Eiffel.
+ * Skala amber Tailwind dipetakan ulang ke emas, jadi semua aksen ikut berganti.
+ */
+:root {
+  color-scheme: light;
+  --ink: #1f2433;
+  --ink-soft: #3b404d;
+  --ink-muted: #565249;
+  --chip: rgba(255, 252, 247, 0.8);
+  --chip-soft: rgba(250, 245, 237, 0.72);
+  --track: rgba(31, 36, 51, 0.08);
+  --track-strong: rgba(31, 36, 51, 0.14);
+
+  --color-amber-50: #faf4e8;
+  --color-amber-100: #f2e6cc;
+  --color-amber-400: #d9b878;
+  --color-amber-500: #c9a25f;
+  --color-amber-600: #a9844a;
+  --color-amber-700: #8a6a35;
+  --color-amber-800: #6f5428;
+  --color-amber-900: #54401e;
+  --color-orange-500: #b8875a;
+  --color-orange-700: #8f6136;
+  --color-stone-900: #1f2433;
+
+  --page-bg:
+    linear-gradient(180deg, rgba(247, 242, 234, 0.7) 0%, rgba(247, 242, 234, 0.15) 14%, rgba(242, 235, 224, 0.3) 100%),
+    url("/paris-day.jpg");
+  --glass-bg: linear-gradient(160deg, rgba(255, 253, 249, 0.84) 0%, rgba(248, 242, 233, 0.74) 100%);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-highlight: rgba(255, 255, 255, 0.85);
+  --glass-shadow: rgba(52, 44, 32, 0.22);
+}
+
+/*
+ * Mode gelap: warna hangat yang sama, dibalik ke arang-cokelat.
+ * Palet Tailwind yang dipakai sebagai teks/latar terang dipetakan ulang di sini,
+ * jadi komponen tidak perlu kelas dark: satu per satu.
+ */
+html.dark {
+  color-scheme: dark;
+  --ink: #f4eee4;
+  --ink-soft: #d4ccc0;
+  --ink-muted: #a59d92;
+  --chip: rgba(22, 27, 42, 0.55);
+  --chip-soft: rgba(18, 22, 35, 0.5);
+  --track: rgba(244, 238, 228, 0.1);
+  --track-strong: rgba(244, 238, 228, 0.18);
+
+  --color-white: rgba(34, 40, 58, 0.85);
+  --color-stone-900: #f4eee4;
+  --color-amber-50: #3a301c;
+  --color-amber-100: #4a3d22;
+  --color-amber-400: #e8cc8e;
+  --color-amber-500: #d8b46e;
+  --color-amber-600: #c9a25f;
+  --color-amber-700: #e6c98c;
+  --color-amber-800: #efd9a8;
+  --color-amber-900: #f6e8c6;
+  --color-orange-500: #c9965f;
+
+  --page-bg:
+    linear-gradient(180deg, rgba(12, 15, 26, 0.75) 0%, rgba(12, 15, 26, 0.3) 14%, rgba(10, 12, 20, 0.5) 100%),
+    url("/paris-night.jpg");
+  --glass-bg: linear-gradient(160deg, rgba(26, 32, 50, 0.58) 0%, rgba(16, 20, 33, 0.48) 100%);
+  --glass-border: rgba(244, 238, 228, 0.12);
+  --glass-highlight: rgba(255, 255, 255, 0.08);
+  --glass-shadow: rgba(0, 0, 0, 0.55);
+  --color-red-50: #3b1717;
+  --color-red-700: #f87171;
+  --color-red-800: #fca5a5;
+  --color-emerald-700: #34d399;
+  --color-emerald-800: #6ee7b7;
+  --color-orange-700: #e0a872;
+  --color-sky-700: #38bdf8;
+  --color-sky-800: #7dd3fc;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--ink);
+  background-color: #f2ebe0;
+  background-image: var(--page-bg);
+  background-size: cover;
+  /* Jendela & Eiffel ada di sepertiga kiri foto: tetap terlihat di samping menu. */
+  background-position: 20% center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+.glass-shell {
+  background: transparent;
+}
+
+/* Permukaan utama: kaca buram yang memperlihatkan ruangan Paris di belakangnya. */
+.glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 18px 40px -24px var(--glass-shadow);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+/* R-10 Liquid Glass: dipakai khusus pada 2 kartu utama (WeatherCard & LightsCard). */
+.liquid-glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1.5px 0 var(--glass-highlight),
+    0 18px 40px -22px var(--glass-shadow);
+  backdrop-filter: blur(26px) saturate(160%);
+  -webkit-backdrop-filter: blur(26px) saturate(160%);
+}
+
+.glass-inset {
+  background: rgba(255, 252, 247, 0.62);
+  border: 1px solid rgba(31, 36, 51, 0.08);
+}
+
+.lights-highlight {
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(201, 162, 95, 0.22) 0%, rgba(201, 162, 95, 0) 58%),
+    var(--glass-bg);
+  border-color: rgba(201, 162, 95, 0.45);
+  box-shadow:
+    inset 0 1.5px 0 var(--glass-highlight),
+    0 18px 40px -22px rgba(138, 106, 53, 0.3);
+}
+
+.light-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+.light-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow:
+    0 1px 4px rgba(68, 52, 34, 0.35),
+    0 0 0 1px rgba(120, 102, 82, 0.18);
+  transition: transform 0.15s ease;
+}
+.light-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+.light-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow:
+    0 1px 4px rgba(68, 52, 34, 0.35),
+    0 0 0 1px rgba(120, 102, 82, 0.18);
+}
+
+html.dark body {
+  color: var(--ink);
+  background-color: #0f1320;
+  background-image: var(--page-bg);
+}
+html.dark .glass-inset {
+  background: rgba(10, 13, 22, 0.42);
+  border-color: rgba(244, 238, 228, 0.08);
+}
+html.dark .lights-highlight {
+  border-color: rgba(216, 180, 110, 0.45);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 18px 40px -22px rgba(0, 0, 0, 0.7);
+}
+html.dark .light-slider::-webkit-slider-thumb {
+  background: #f3ece1;
+}
+html.dark .light-slider::-moz-range-thumb {
+  background: #f3ece1;
+}
+/* Teks yang langsung di atas foto latar (judul & tagline): halo lembut agar tetap terbaca. */
+.on-photo {
+  text-shadow:
+    0 1px 1px rgba(255, 253, 248, 0.9),
+    0 0 8px rgba(250, 246, 239, 0.8);
+}
+html.dark .on-photo {
+  text-shadow:
+    0 0 12px rgba(10, 12, 20, 0.9),
+    0 0 2px rgba(10, 12, 20, 0.85);
+}
+
+/* App bar HP/tablet: kaca buram saat konten bergulir di bawahnya. */
+@media (max-width: 1023.98px) {
+  /* Kapsul header melayang: transparan di puncak halaman, kaca setelah digulir. */
+  .app-bar {
+    border: 1px solid transparent;
+    transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .app-bar[data-scrolled] {
+    background: rgba(250, 246, 239, 0.86);
+    border-color: var(--glass-border);
+    box-shadow: 0 12px 28px -18px rgba(31, 36, 51, 0.45);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+  }
+  html.dark .app-bar[data-scrolled] {
+    background: rgba(16, 20, 33, 0.84);
+  }
+}
+
+/* Navbar HP/tablet: pil kaca melayang di tengah bawah. */
+.tab-bar {
+  background: rgba(250, 246, 239, 0.86);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 14px 32px -16px rgba(31, 36, 51, 0.45);
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+}
+html.dark .tab-bar {
+  background: rgba(16, 20, 33, 0.84);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.weather-bg {
+  border-color: var(--glass-border);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+/*
+ * Layar sentuh (iOS mengabaikan background-attachment: fixed): foto latar dipasang di lapisan
+ * tetap seukuran layar, supaya tidak ikut memanjang dan terlihat terlalu diperbesar.
+ */
+@media (hover: none), (max-width: 1023.98px) {
+  body {
+    background-image: none;
+    overscroll-behavior-y: none;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background-image: var(--page-bg);
+    background-size: cover;
+    background-position: 22% center;
+  }
+}
+
+button:not(:disabled),
+a[href],
+[role="switch"],
+[role="radio"] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--color-amber-600);
+  outline-offset: 2px;
+}
+
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Tema terang: emas muda tidak cukup kontras sebagai warna teks di atas kaca krem,
+   jadi teks beraksen emas memakai nada yang lebih gelap (fill/ikon tetap). */
+html:not(.dark) :is(.text-amber-400, .text-amber-500, .text-amber-600) {
+  color: var(--color-amber-700);
+}
+
+/* Panel menu tarik-turun (notifikasi, profil): kaca pekat agar teks terbaca di atas kartu apa pun. */
+.menu-panel {
+  background: rgba(252, 249, 243, 0.96);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 24px 48px -20px rgba(31, 36, 51, 0.45);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  animation: menu-in 0.16s ease-out;
+  transform-origin: top right;
+}
+html.dark .menu-panel {
+  background: rgba(18, 22, 36, 0.96);
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-panel {
+    animation: none;
+  }
+}
