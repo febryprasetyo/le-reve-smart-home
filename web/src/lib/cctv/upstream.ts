@@ -17,6 +17,10 @@ function failure(err: unknown) {
   return fail(502, "Gagal menghubungi Frigate");
 }
 
+export function isRegisteredCamera(name: unknown): boolean {
+  return camerasFromDevices(getAdminConfig().devices).some((c) => c.frigate !== null && c.frigate === name);
+}
+
 /** Null bila event milik kamera terdaftar dan aktif; selain itu respons penolakan. */
 export async function rejectForeignEvent(id: string): Promise<NextResponse | null> {
   try {
@@ -29,13 +33,40 @@ export async function rejectForeignEvent(id: string): Promise<NextResponse | nul
       return upstream.status === 404 ? fail(404, NOT_FOUND) : fail(502, "Gagal menghubungi Frigate");
     }
     const event = (await upstream.json()) as { camera?: unknown } | null;
-    const known = camerasFromDevices(getAdminConfig().devices).some(
-      (c) => c.frigate !== null && c.frigate === event?.camera,
-    );
-    return known ? null : fail(404, NOT_FOUND);
+    return isRegisteredCamera(event?.camera) ? null : fail(404, NOT_FOUND);
   } catch (err) {
     return failure(err);
   }
+}
+
+/** Wajib JSON: menutup permintaan lintas situs tanpa preflight (text/plain atau form). */
+export function rejectNonJson(req: Request): NextResponse | null {
+  const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+  return type === "application/json" ? null : fail(415, "Content-Type harus application/json");
+}
+
+/** Semua ekspor di Frigate (semua kamera), atau respons kegagalan. */
+export async function fetchExports(): Promise<Record<string, unknown>[] | NextResponse> {
+  try {
+    const upstream = await frigateRequest("/api/exports", { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!upstream.ok) {
+      await upstream.body?.cancel();
+      return fail(502, "Gagal menghubungi Frigate");
+    }
+    const list = (await upstream.json()) as unknown;
+    if (!Array.isArray(list)) return fail(502, "Gagal menghubungi Frigate");
+    return list.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object");
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/** Null bila ekspor milik kamera terdaftar dan aktif; selain itu respons penolakan. */
+export async function rejectForeignExport(id: string): Promise<NextResponse | null> {
+  const list = await fetchExports();
+  if (!Array.isArray(list)) return list;
+  const item = list.find((e) => e.id === id);
+  return item && isRegisteredCamera(item.camera) ? null : fail(404, NOT_FOUND);
 }
 
 /** Aksi ubah ke Frigate. Body dan pesan error upstream tidak diteruskan: bisa memuat detail internal. */

@@ -8,6 +8,7 @@ import { useHassContext } from "@/hooks/HassProvider";
 import { fmtAgo, fmtTime, useNow } from "@/lib/format";
 import { ActivityCard } from "../BottomCards";
 import { CctvTabs, panelId, tabId, TABS, type TabKey } from "../cctv/CctvTabs";
+import { ExportTab } from "../cctv/ExportTab";
 import { LiveTab } from "../cctv/LiveTab";
 import { PlaybackTab } from "../cctv/PlaybackTab";
 import { ReviewTab } from "../cctv/ReviewTab";
@@ -131,6 +132,8 @@ export function CctvPage() {
             <ReviewTab status={status} />
           ) : key === "playback" ? (
             <PlaybackTab status={status} />
+          ) : key === "export" ? (
+            <ExportTab status={status} />
           ) : (
             <Glass className="py-14 text-center">
               <p className="text-sm text-ink-muted">Belum tersedia</p>
