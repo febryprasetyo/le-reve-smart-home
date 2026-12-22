@@ -54,3 +54,25 @@ describe("redactFrigateJson", () => {
       { camera: "carport" },
     ]));
 });
+
+describe("redactFrigateJson preset PTZ", () => {
+  it("hanya nama preset, tanpa data ONVIF lain", () =>
+    expect(
+      redactFrigateJson(
+        "api/config",
+        {
+          cameras: {
+            carport: {
+              onvif: {
+                host: "10.0.0.2",
+                user: "u",
+                password: "p",
+                presets: ["rumah", "rtsp://u:p@h/s", 5, "a".repeat(41)],
+              },
+            },
+          },
+        },
+        cams,
+      ),
+    ).toEqual({ cameras: { carport: { ptz: { presets: ["rumah"] } } } }));
+});

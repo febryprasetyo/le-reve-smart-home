@@ -1,3 +1,5 @@
+import { PRESET_REGEX } from "./control";
+
 // Respons JSON Frigate bisa memuat kredensial (URL RTSP, ONVIF, MQTT) dan kamera tak terdaftar.
 // Saring sebelum dikirim ke browser.
 
@@ -19,6 +21,12 @@ function scrub(value: unknown): unknown {
   );
 }
 
+/** Dari bagian ONVIF hanya nama preset yang diteruskan; host, user, dan password tidak pernah. */
+function ptzPresets(onvif: unknown): Json {
+  if (!isObject(onvif) || !Array.isArray(onvif.presets)) return {};
+  return { ptz: { presets: onvif.presets.filter((p) => typeof p === "string" && PRESET_REGEX.test(p)) } };
+}
+
 function pickCameras(value: unknown, cameras: string[]): Json {
   if (!isObject(value)) return {};
   return Object.fromEntries(Object.entries(value).filter(([name]) => cameras.includes(name)));
@@ -29,14 +37,11 @@ export function redactFrigateJson(path: string, body: unknown, cameras: string[]
     const all = pickCameras(isObject(body) ? body.cameras : null, cameras);
     return {
       cameras: Object.fromEntries(
-        Object.entries(all).map(([name, cam]) => [
-          name,
-          scrub(
-            Object.fromEntries(
-              Object.entries(isObject(cam) ? cam : {}).filter(([k]) => CONFIG_CAMERA_KEYS.includes(k)),
-            ),
-          ),
-        ]),
+        Object.entries(all).map(([name, cam]) => {
+          const raw = isObject(cam) ? cam : {};
+          const safe = Object.entries(raw).filter(([k]) => CONFIG_CAMERA_KEYS.includes(k));
+          return [name, scrub({ ...Object.fromEntries(safe), ...ptzPresets(raw.onvif) })];
+        }),
       ),
     };
   }

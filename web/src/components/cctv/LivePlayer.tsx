@@ -6,6 +6,7 @@ import { canTalk, chooseLiveTransport, snapshotFileName, type LiveTransport } fr
 import type { CctvCamera, CctvMode } from "@/lib/cctv/types";
 import { fmtTime, useNow } from "@/lib/format";
 import { attachHls, canPlayNativeHls } from "./attachHls";
+import { PtzPad } from "./PtzPad";
 
 const WEBRTC_TIMEOUT_MS = 5_000;
 const HLS_TIMEOUT_MS = 15_000;
@@ -14,7 +15,7 @@ const SNAPSHOT_INTERVAL_MS = 2_000;
 const RETRY_AFTER_MS = 60_000;
 
 export type LivePlayerProps = {
-  camera: CctvCamera & { audio: boolean; online: boolean };
+  camera: CctvCamera & { audio: boolean; online: boolean; ptz?: boolean };
   mode: CctvMode;
   remote: boolean;
   compact?: boolean;
@@ -375,6 +376,7 @@ function Player({ camera, mode, remote, compact = false }: LivePlayerProps) {
         </button>
       )}
       {!compact && needsHttps && <p className="text-xs text-ink-muted">Bicara dua arah butuh HTTPS</p>}
+      {!compact && camera.ptz && online && <PtzPad camera={camera} />}
       {notice && (
         <p role="status" className="text-xs text-ink-muted">
           {notice}
