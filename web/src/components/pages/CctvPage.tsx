@@ -13,6 +13,7 @@ import { LiveTab } from "../cctv/LiveTab";
 import { PlaybackTab } from "../cctv/PlaybackTab";
 import { ReviewTab } from "../cctv/ReviewTab";
 import { SettingsTab } from "../cctv/SettingsTab";
+import { SystemTab } from "../cctv/SystemTab";
 import { PageTitle } from "../Shell";
 import { CardTitle, Dot, Glass } from "../ui";
 
@@ -138,9 +139,7 @@ export function CctvPage() {
           ) : key === "settings" ? (
             <SettingsTab status={status} />
           ) : (
-            <Glass className="py-14 text-center">
-              <p className="text-sm text-ink-muted">Belum tersedia</p>
-            </Glass>
+            <SystemTab status={status} />
           )}
         </div>
       ))}
