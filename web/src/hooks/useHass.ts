@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ENTITIES, type HassEntity, type StatesPayload } from "@/lib/entities";
+import type { HassEntity, StatesPayload } from "@/lib/entities";
+import { useConfig } from "./ConfigProvider";
 
 const POLL_MS = 3000;
 const HISTORY_LEN = 24;
 
+type RuntimeMode = "live" | "unconfigured" | "demo";
+type RuntimeStatesPayload = Omit<StatesPayload, "mode"> & { mode: RuntimeMode };
 type Patch = { state?: string; attributes?: Record<string, unknown> };
 
 function applyPatch(base: HassEntity | undefined, id: string, p: Patch): HassEntity {
@@ -23,7 +26,19 @@ function num(s: HassEntity | undefined): number | null {
 }
 
 export function useHass() {
-  const [payload, setPayload] = useState<StatesPayload | null>(null);
+  const { config } = useConfig();
+  const powerId = config?.slots.power?.entityId ?? "";
+  const humidityId = config?.slots.humidity?.entityId ?? "";
+
+  const powerIdRef = useRef(powerId);
+  const humidityIdRef = useRef(humidityId);
+  useEffect(() => {
+    powerIdRef.current = powerId;
+    humidityIdRef.current = humidityId;
+  }, [powerId, humidityId]);
+
+  const [payload, setPayload] = useState<RuntimeStatesPayload | null>(null);
+  const modeRef = useRef<RuntimeMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<{ power: number[]; humidity: number[] }>({ power: [], humidity: [] });
   // Di mode demo, perubahan disimpan lokal supaya tidak tertimpa data contoh.
@@ -32,17 +47,21 @@ export function useHass() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/states", { cache: "no-store" });
-      const data = (await res.json()) as StatesPayload;
+      const data = (await res.json()) as RuntimeStatesPayload;
       if (data.mode === "demo") {
         for (const [id, p] of Object.entries(overrides.current)) data.states[id] = applyPatch(data.states[id], id, p);
       } else {
         overrides.current = {};
       }
+      modeRef.current = data.mode;
       setPayload(data);
-      setError(data.haOnline || data.mode === "demo" ? null : "Home Assistant tidak bisa dihubungi");
+      const isOk = data.haOnline || data.mode === "demo" || data.mode === "unconfigured";
+      setError(isOk ? null : "Home Assistant tidak bisa dihubungi");
       setHistory((h) => {
-        const p = num(data.states[ENTITIES.power.id]);
-        const hu = num(data.states[ENTITIES.humidity.id]);
+        const pId = powerIdRef.current;
+        const hId = humidityIdRef.current;
+        const p = pId ? num(data.states[pId]) : null;
+        const hu = hId ? num(data.states[hId]) : null;
         return {
           power: p === null ? h.power : [...h.power, p].slice(-HISTORY_LEN),
           humidity: hu === null ? h.humidity : [...h.humidity, hu].slice(-HISTORY_LEN),
@@ -63,9 +82,15 @@ export function useHass() {
   }, [load]);
 
   const callService = useCallback(
-    async (domain: string, service: string, data: { entity_id: string } & Record<string, unknown>, optimistic?: Patch) => {
+    async (
+      domain: string,
+      service: string,
+      data: { entity_id: string } & Record<string, unknown>,
+      optimistic?: Patch,
+    ): Promise<boolean> => {
+      const currentMode = modeRef.current;
       if (optimistic) {
-        if (payload?.mode === "demo") {
+        if (currentMode === "demo") {
           const prev = overrides.current[data.entity_id] ?? {};
           overrides.current[data.entity_id] = {
             state: optimistic.state ?? prev.state,
@@ -76,15 +101,24 @@ export function useHass() {
           p ? { ...p, states: { ...p.states, [data.entity_id]: applyPatch(p.states[data.entity_id], data.entity_id, optimistic) } } : p,
         );
       }
-      const res = await fetch(`/api/services/${domain}/${service}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (!res.ok) setError("Perintah gagal dikirim ke Home Assistant");
-      if (payload?.mode !== "demo") setTimeout(load, 600);
+      try {
+        const res = await fetch(`/api/services/${domain}/${service}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        });
+        if (!res.ok) {
+          setError("Perintah gagal dikirim ke Home Assistant");
+          return false;
+        }
+        if (currentMode !== "demo") setTimeout(load, 600);
+        return true;
+      } catch {
+        setError("Perintah gagal dikirim ke Home Assistant");
+        return false;
+      }
     },
-    [payload?.mode, load],
+    [load],
   );
 
   return {
@@ -94,6 +128,7 @@ export function useHass() {
     error,
     history,
     callService,
+    refreshStates: load,
   };
 }
 

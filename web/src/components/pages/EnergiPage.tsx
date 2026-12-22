@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useConfig } from "@/hooks/ConfigProvider";
 import { useHassContext } from "@/hooks/HassProvider";
-import { ENTITIES } from "@/lib/entities";
 import { PageTitle } from "../Shell";
 import { CardTitle, Glass } from "../ui";
 
@@ -22,35 +23,46 @@ function SetupGuide() {
     <Glass className="border-dashed border-stone-900/20">
       <CardTitle>Watt meter belum dipasang</CardTitle>
       <p className="mb-4 max-w-2xl text-sm text-ink-soft">
-        Halaman ini aktif otomatis setelah sensor daya rumah tersedia di Home Assistant. Langkahnya:
+        Halaman ini aktif otomatis setelah sensor daya rumah tersedia di Home Assistant dan dipetakan di Pengaturan.
       </p>
       <ol className="max-w-2xl list-decimal space-y-2 pl-5 text-sm text-ink-soft">
         <li>Pasang watt meter di panel listrik, misalnya Shelly EM, Tuya energy meter, atau PZEM-004T dengan ESPHome.</li>
         <li>
-          Pastikan muncul entity daya (W) di HA, lalu isi{" "}
-          <code className="rounded bg-stone-900/8 px-1.5 text-ink">power.id</code> di{" "}
-          <code className="rounded bg-stone-900/8 px-1.5 text-ink">src/lib/entities.ts</code>.
+          Buka halaman{" "}
+          <Link href="/pengaturan" className="font-semibold text-amber-700 underline underline-offset-2 hover:text-amber-800">
+            Pengaturan
+          </Link>{" "}
+          lalu pilih tab <b>Perangkat &amp; Entity</b>.
         </li>
-        <li>
-          Buat helper <b>Utility Meter</b> harian dari sensor energi (kWh), lalu isi{" "}
-          <code className="rounded bg-stone-900/8 px-1.5 text-ink">energyToday.id</code>.
-        </li>
-        <li>
-          Sesuaikan <code className="rounded bg-stone-900/8 px-1.5 text-ink">capacityVa</code> dan{" "}
-          <code className="rounded bg-stone-900/8 px-1.5 text-ink">tariffPerKwh</code> dengan daya dan tarif PLN rumah Anda.
-        </li>
+        <li>Isi slot <b>Daya Listrik (W)</b> dengan sensor watt meter Anda dari hasil Auto-Discovery.</li>
+        <li>Buat helper <b>Utility Meter</b> harian dari sensor energi (kWh), lalu isi slot <b>Energi Hari Ini (kWh)</b>.</li>
+        <li>Sesuaikan kapasitas daya (VA) dan tarif PLN (Rp/kWh) pada tab <b>Lokasi &amp; Energi</b>.</li>
       </ol>
+      <div className="mt-5">
+        <Link
+          href="/pengaturan"
+          className="inline-flex min-h-11 items-center rounded-full bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-600"
+        >
+          Buka Pengaturan
+        </Link>
+      </div>
     </Glass>
   );
 }
 
 export function EnergiPage() {
   const hass = useHassContext();
-  const { id, capacityVa, tariffPerKwh } = ENTITIES.power;
-  const w = Number(hass.states[id]?.state);
-  const kwh = Number(hass.states[ENTITIES.energyToday.id]?.state);
-  const hasPower = Boolean(hass.states[id]) && Number.isFinite(w);
-  const hasKwh = Boolean(hass.states[ENTITIES.energyToday.id]) && Number.isFinite(kwh);
+  const { config } = useConfig();
+
+  const powerId = config?.slots.power?.entityId;
+  const energyId = config?.slots.energy_today?.entityId;
+  const capacityVa = config?.energy.capacityVa ?? 2200;
+  const tariffPerKwh = config?.energy.tariffPerKwh ?? 1444.7;
+
+  const w = powerId ? Number(hass.states[powerId]?.state) : Number.NaN;
+  const kwh = energyId ? Number(hass.states[energyId]?.state) : Number.NaN;
+  const hasPower = Boolean(powerId && hass.states[powerId]) && Number.isFinite(w);
+  const hasKwh = Boolean(energyId && hass.states[energyId]) && Number.isFinite(kwh);
   const load = hasPower ? w / capacityVa : 0;
   const samples = hass.history.power;
   const peak = Math.max(capacityVa * 0.5, ...samples);
@@ -73,7 +85,7 @@ export function EnergiPage() {
             <Stat
               label="Pemakaian hari ini"
               value={hasKwh ? `${kwh.toLocaleString("id-ID")} kWh` : "-"}
-              hint={hasKwh ? undefined : "Helper Utility Meter belum ada"}
+              hint={hasKwh ? undefined : "Slot energi harian belum diatur"}
             />
             <Stat label="Biaya hari ini" value={hasKwh ? rupiah(kwh * tariffPerKwh) : "-"} hint="Perkiraan, belum termasuk pajak" />
             <Stat
@@ -100,7 +112,7 @@ export function EnergiPage() {
                 ))}
               </div>
               <p className="mt-3 text-xs text-ink-muted">
-                Satu batang = satu pembacaan (tiap 3 detik). Untuk riwayat harian/bulanan, pakai Energy dashboard di Home Assistant.
+                Satu batang sama dengan satu pembacaan (tiap 3 detik). Untuk riwayat harian dan bulanan, pakai Energy dashboard di Home Assistant.
               </p>
             </Glass>
 
@@ -120,7 +132,7 @@ export function EnergiPage() {
               </p>
               <p className="mt-4 text-sm text-ink-soft">
                 {load > 0.8
-                  ? "Beban mendekati batas MCB. Matikan perangkat besar agar listrik tidak turun (njeglek)."
+                  ? "Beban mendekati batas MCB. Matikan perangkat besar agar listrik tidak turun."
                   : load > 0.6
                     ? "Beban cukup tinggi. Hindari menyalakan perangkat besar bersamaan."
                     : "Beban aman."}

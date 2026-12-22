@@ -1,20 +1,35 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- snapshot dari proxy kamera */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, PersonStanding, Router } from "lucide-react";
-import { ENTITIES } from "@/lib/entities";
+import { useConfig } from "@/hooks/ConfigProvider";
 import { fmtAgo, fmtSpeed, fmtTime, useNow } from "@/lib/format";
 import type { Hass } from "@/hooks/useHass";
 import { Dot, Glass, Unavailable } from "./ui";
 
 export function ActivityCard({ hass }: { hass: Hass }) {
+  const { config } = useConfig();
   const now = useNow(30_000);
-  const p = hass.states[ENTITIES.person.id];
+  const personSlot = config?.slots.person;
+  const p = personSlot?.entityId ? hass.states[personSlot.entityId] : undefined;
   const conf = (p?.attributes as { confidence?: number } | undefined)?.confidence;
   const demo = hass.mode === "demo";
   const [imgFailed, setImgFailed] = useState(false);
-  const cam = ENTITIES.cameras[0].id;
+
+  const primaryCam = useMemo(() => {
+    const cams = (config?.devices ?? []).filter((d) => d.kind === "camera" && d.enabled);
+    return cams.find((d) => d.meta.showOnHome !== false) ?? cams[0] ?? null;
+  }, [config?.devices]);
+
+  const area =
+    (typeof personSlot?.meta.area === "string" && personSlot.meta.area.trim()) ||
+    personSlot?.label?.trim() ||
+    primaryCam?.area?.trim() ||
+    primaryCam?.name ||
+    config?.location.rainAlertArea?.trim() ||
+    "Area luar";
+
   const active = p?.state === "on";
 
   return (
@@ -34,10 +49,10 @@ export function ActivityCard({ hass }: { hass: Hass }) {
       {p && now ? (
         <div className="flex items-center gap-3">
           <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-xl bg-stone-900/10">
-            {!imgFailed && (
+            {!imgFailed && (demo || primaryCam) && (
               <img
-                src={demo ? "/demo-carport.png" : `/api/camera/${cam}`}
-                alt={`Snapshot ${ENTITIES.person.area}`}
+                src={demo ? "/demo-carport.png" : `/api/camera/${encodeURIComponent(primaryCam!.entityId)}?mode=snapshot`}
+                alt={`Snapshot ${area}`}
                 onError={() => setImgFailed(true)}
                 className="size-full object-cover"
               />
@@ -51,7 +66,7 @@ export function ActivityCard({ hass }: { hass: Hass }) {
               </p>
             </div>
             <p className="mt-1 truncate text-[11px] tabular-nums text-ink-soft">
-              {fmtTime(new Date(p.last_changed))} · {ENTITIES.person.area}
+              {fmtTime(new Date(p.last_changed))} · {area}
             </p>
             <p className="mt-0.5 truncate text-[11px] tabular-nums text-ink-muted">
               {conf !== undefined ? `Confidence ${Math.round(conf * 100)}%` : "Deteksi Frigate"}
@@ -59,18 +74,24 @@ export function ActivityCard({ hass }: { hass: Hass }) {
           </div>
         </div>
       ) : (
-        <Unavailable text={p ? "Memuat..." : "Sensor deteksi (Frigate) belum terhubung"} />
+        <Unavailable text={personSlot?.entityId ? "Sensor deteksi belum terhubung" : "Sensor deteksi belum diatur"} />
       )}
     </Glass>
   );
 }
 
 export function MikrotikCard({ hass }: { hass: Hass }) {
-  const wifiCountRaw = Number(hass.states[ENTITIES.wifiDevices.id]?.state);
+  const { config } = useConfig();
+  const wifiId = config?.slots.wifi_devices?.entityId;
+  const dlId = config?.slots.wan_download?.entityId;
+  const ulId = config?.slots.wan_upload?.entityId;
+  const pingId = config?.slots.mikrotik_ping?.entityId;
+
+  const wifiCountRaw = wifiId ? Number(hass.states[wifiId]?.state) : Number.NaN;
   const wifiCount = Number.isFinite(wifiCountRaw) ? Math.round(wifiCountRaw) : null;
-  const dl = fmtSpeed(hass.states[ENTITIES.internetSpeed.download]);
-  const ul = fmtSpeed(hass.states[ENTITIES.internetSpeed.upload]);
-  const mikrotikEntity = hass.states["binary_sensor.ping_mikrotik"];
+  const dl = fmtSpeed(dlId ? hass.states[dlId] : undefined);
+  const ul = fmtSpeed(ulId ? hass.states[ulId] : undefined);
+  const mikrotikEntity = pingId ? hass.states[pingId] : undefined;
   const online = mikrotikEntity ? mikrotikEntity.state === "on" : null;
 
   return (

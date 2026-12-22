@@ -70,7 +70,7 @@ export type HassEntity = {
 };
 
 export type StatesPayload = {
-  mode: "live" | "demo";
+  mode: "live" | "unconfigured" | "demo";
   haOnline: boolean;
   states: Record<string, HassEntity>;
 };

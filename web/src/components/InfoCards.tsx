@@ -1,14 +1,23 @@
 "use client";
 
 import { CalendarDays, PartyPopper, Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Moon, MoonStar, Sun } from "lucide-react";
-import { ENTITIES } from "@/lib/entities";
+import type { EntitySlotKey } from "@/lib/config-schema";
+import { useConfig } from "@/hooks/ConfigProvider";
 import { localHour, weatherKind, type WeatherKind } from "@/lib/weather";
 import { useWeather } from "@/hooks/useWeather";
 import { useToday } from "@/hooks/useToday";
-import { PRAYER_NAMES } from "@/lib/today";
+import { PRAYER_NAMES, type PrayerName } from "@/lib/today";
 import { fmtDate, fmtDateShort, fmtDuration, fmtTime, greeting, useNow } from "@/lib/format";
 import type { Hass } from "@/hooks/useHass";
 import { CardTitle, Glass, Unavailable } from "./ui";
+
+const PRAYER_SLOT_MAP: Record<PrayerName, EntitySlotKey> = {
+  Subuh: "prayer_subuh",
+  Dzuhur: "prayer_dzuhur",
+  Ashar: "prayer_ashar",
+  Maghrib: "prayer_maghrib",
+  Isya: "prayer_isya",
+};
 
 function partOfDay(h: number): string {
   if (h < 11) return "Pagi";
@@ -77,9 +86,11 @@ function dayLabel(date: string, index: number): string {
 }
 
 export function WeatherCard() {
+  const { config } = useConfig();
   const { data, error } = useWeather();
   const now = useNow(60_000);
   const c = data?.current;
+  const rainAlertArea = config?.location.rainAlertArea?.trim() || "Area luar";
 
   if (!data || !c) {
     return (
@@ -98,7 +109,6 @@ export function WeatherCard() {
 
   return (
     <Glass className="liquid-glass weather-bg relative flex flex-col overflow-hidden p-6 xl:p-5">
-      {/* Latar belakang Tugu Tarian Langit (Kota Harapan Indah, Bekasi) yang memudar halus ke sisi krem terang kiri */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[url('/bekasi-khi-japandi.jpg')] bg-cover bg-right bg-no-repeat"
@@ -149,7 +159,6 @@ export function WeatherCard() {
         </span>
       </p>
 
-
       {/* Peringatan hanya muncul bila ada potensi hujan; prakiraan 3 hari didorong ke dasar kartu. */}
       <div className="flex-1" aria-hidden />
       {alert && (
@@ -160,7 +169,7 @@ export function WeatherCard() {
           <WarningTriangleIcon className="size-5 shrink-0" />
           <span className="truncate">
             Waspada {alert.desc} {alertDay}
-            {partOfDay(localHour(alert.local))} (Carport &amp; Teras)
+            {partOfDay(localHour(alert.local))} ({rainAlertArea})
           </span>
         </p>
       )}
@@ -198,24 +207,35 @@ function holidayLabel(date: string, todayDate: string): string {
 }
 
 export function PrayerAgendaCard({ hass }: { hass: Hass }) {
+  const { config } = useConfig();
   const now = useNow();
   const today = useToday();
-  // Utama: jadwal Kemenag dari API publik. Cadangan: sensor sholat Home Assistant.
-  const times = (
-    today?.prayer
-      ? PRAYER_NAMES.map((name) => ({ name, at: new Date(`${today.date}T${today.prayer![name]}:00+07:00`) }))
-      : Object.entries(ENTITIES.prayer).map(([name, id]) => ({
-          name,
-          at: hass.states[id] ? new Date(hass.states[id].state) : null,
-        }))
-  ).filter((p): p is { name: string; at: Date } => p.at !== null && !Number.isNaN(p.at.getTime()));
+
+  const showPrayer = config?.modules.prayer ?? true;
+  const showCalendar = config?.modules.calendar ?? true;
+
+  // Utama: jadwal Kemenag dari API publik. Cadangan: sensor sholat dari config.slots.
+  const times = showPrayer
+    ? (today?.prayer
+        ? PRAYER_NAMES.map((name) => ({ name, at: new Date(`${today.date}T${today.prayer![name]}:00+07:00`) }))
+        : PRAYER_NAMES.map((name) => {
+            const slotId = config?.slots[PRAYER_SLOT_MAP[name]]?.entityId;
+            return {
+              name,
+              at: slotId && hass.states[slotId] ? new Date(hass.states[slotId].state) : null,
+            };
+          })
+      ).filter((p): p is { name: PrayerName; at: Date } => p.at !== null && !Number.isNaN(p.at.getTime()))
+    : [];
+
   const holiday = today?.holidays[0];
 
   // Jika semua waktu hari ini sudah lewat, tampilkan Subuh besok.
   let next = now ? times.find((p) => p.at > now) : undefined;
   if (now && !next && times[0]) next = { name: times[0].name, at: new Date(times[0].at.getTime() + 86_400_000) };
 
-  const cal = hass.states[ENTITIES.calendar.id];
+  const calendarId = config?.slots.calendar?.entityId;
+  const cal = showCalendar && calendarId ? hass.states[calendarId] : undefined;
   const ca = cal?.attributes as { message?: string; start_time?: string; end_time?: string } | undefined;
   // Entitas kalender HA menyimpan acara berjalan/berikutnya; acara yang sudah selesai tidak ditampilkan.
   const agendaEnd = ca?.end_time ? new Date(ca.end_time) : null;
@@ -240,47 +260,52 @@ export function PrayerAgendaCard({ hass }: { hass: Hass }) {
               "Memuat tanggal..."
             )}
           </p>
-          {today?.hijri && <p className="mt-0.5 truncate text-xs text-ink-muted">{today.hijri}</p>}
+          {showPrayer && today?.hijri && <p className="mt-0.5 truncate text-xs text-ink-muted">{today.hijri}</p>}
         </div>
         <div className="min-w-0 space-y-3 border-l border-stone-900/10 pl-4 sm:pl-5">
-          <div className="flex items-start gap-3">
-            <MoonStar className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
-            <div className="min-w-0">
-              {next && now ? (
-                <>
-                  <p className="truncate text-sm font-semibold leading-tight text-ink tabular-nums">
-                    {next.name} {fmtTime(next.at)}
-                  </p>
-                  <p className="mt-0.5 text-xs text-ink-muted">{fmtDuration(next.at.getTime() - now.getTime())} lagi</p>
-                </>
-              ) : (
-                <Unavailable text={times.length ? "Memuat..." : "Sensor sholat belum ada"} />
-              )}
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <CalendarDays className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
-            <div className="min-w-0">
-              {agenda ? (
-                <>
-                  {/* Judul 1 baris (lengkapnya lewat tooltip); jam selalu tampil di bawahnya. */}
-                  <p className="truncate text-sm font-semibold leading-tight text-ink" title={agenda.message}>
-                    {agenda.message}
-                  </p>
-                  {agendaStart && agendaEnd && now && (
-                    <p
-                      className={`mt-0.5 text-xs tabular-nums ${agendaStart <= now ? "font-semibold text-amber-700 dark:text-amber-500" : "text-ink-muted"}`}
-                    >
-                      {agendaStart <= now ? "Berlangsung · " : ""}
-                      {fmtTime(agendaStart)} – {fmtTime(agendaEnd)}
+          {showPrayer && (
+            <div className="flex items-start gap-3">
+              <MoonStar className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
+              <div className="min-w-0">
+                {next && now ? (
+                  <>
+                    <p className="truncate text-sm font-semibold leading-tight text-ink tabular-nums">
+                      {next.name} {fmtTime(next.at)}
                     </p>
-                  )}
-                </>
-              ) : (
-                <Unavailable text="Agenda hari ini selesai" />
-              )}
+                    <p className="mt-0.5 text-xs text-ink-muted">{fmtDuration(next.at.getTime() - now.getTime())} lagi</p>
+                  </>
+                ) : (
+                  <Unavailable text={times.length ? "Memuat..." : "Sensor sholat belum ada"} />
+                )}
+              </div>
             </div>
-          </div>
+          )}
+
+          {showCalendar && (
+            <div className="flex items-start gap-3">
+              <CalendarDays className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />
+              <div className="min-w-0">
+                {agenda ? (
+                  <>
+                    <p className="truncate text-sm font-semibold leading-tight text-ink" title={agenda.message}>
+                      {agenda.message}
+                    </p>
+                    {agendaStart && agendaEnd && now && (
+                      <p
+                        className={`mt-0.5 text-xs tabular-nums ${agendaStart <= now ? "font-semibold text-amber-700 dark:text-amber-500" : "text-ink-muted"}`}
+                      >
+                        {agendaStart <= now ? "Berlangsung · " : ""}
+                        {fmtTime(agendaStart)} - {fmtTime(agendaEnd)}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <Unavailable text={calendarId ? "Agenda hari ini selesai" : "Kalender belum diatur"} />
+                )}
+              </div>
+            </div>
+          )}
+
           {holiday && today && (
             <div className="flex items-start gap-3">
               <PartyPopper className="mt-0.5 size-5 shrink-0 text-amber-600" aria-hidden />

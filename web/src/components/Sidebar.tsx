@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, Settings, Video, Zap } from "lucide-react";
+import { House, Settings, SlidersHorizontal, Video, Zap } from "lucide-react";
+import { useConfig } from "@/hooks/ConfigProvider";
 import { BrandMark } from "./BrandMark";
 
 const ITEMS = [
   { href: "/", icon: House, label: "Beranda" },
+  { href: "/perangkat", icon: SlidersHorizontal, label: "Perangkat" },
   { href: "/cctv", icon: Video, label: "CCTV" },
   { href: "/energi", icon: Zap, label: "Energi" },
   { href: "/pengaturan", icon: Settings, label: "Pengaturan" },
@@ -31,7 +33,7 @@ function NavList({ vertical }: { vertical: boolean }) {
                   : "bg-track text-ink-soft hover:bg-track-strong hover:text-ink"
               }`}
             >
-              <Icon className="size-[18px]" strokeWidth={1.8} />
+              <Icon className="size-[18px]" strokeWidth={1.8} aria-hidden />
             </Link>
           </li>
         );
@@ -42,11 +44,14 @@ function NavList({ vertical }: { vertical: boolean }) {
 
 // Menu compact: pil kaca di tengah tinggi layar (desktop), dan pil melayang di tengah bawah (HP/tablet).
 export function Sidebar() {
+  const { config } = useConfig();
+  const appName = config?.branding.appName?.trim() || "Le Rêve";
+
   return (
     <>
       <div className="sticky top-6 hidden h-[calc(100vh-3rem)] shrink-0 flex-col items-center lg:flex">
         {/* Logo di puncak kolom menu, sejajar dengan judul di header. */}
-        <Link href="/" aria-label="Le Rêve, ke Beranda" className="rounded-full">
+        <Link href="/" aria-label={`${appName}, ke Beranda`} className="rounded-full">
           <BrandMark />
         </Link>
         <nav aria-label="Navigasi utama" className="glass my-auto rounded-full p-1.5">

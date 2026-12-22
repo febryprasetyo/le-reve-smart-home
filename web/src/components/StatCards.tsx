@@ -1,7 +1,7 @@
 "use client";
 
 import { CloudFog, Sun, Wind } from "lucide-react";
-import { ENTITIES } from "@/lib/entities";
+import { useConfig } from "@/hooks/ConfigProvider";
 import { useWeather } from "@/hooks/useWeather";
 import type { Hass } from "@/hooks/useHass";
 import { Glass, Unavailable } from "./ui";
@@ -26,11 +26,14 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 export function HumidityCard({ hass }: { hass: Hass }) {
-  const s = hass.states[ENTITIES.humidity.id];
+  const { config } = useConfig();
+  const slot = config?.slots.humidity;
+  const s = slot?.entityId ? hass.states[slot.entityId] : undefined;
   const v = Number(s?.state);
-  const ok = s && Number.isFinite(v);
+  const ok = Boolean(s) && Number.isFinite(v);
   const status = !ok ? "" : v > 70 ? "Terlalu lembap" : v < 40 ? "Terlalu kering" : "Ideal";
   const tone = !ok ? "" : v > 70 || v < 40 ? "text-amber-700" : "text-emerald-700";
+  const label = slot?.label?.trim() || "RH · Ruangan";
 
   return (
     <Glass className="flex flex-col justify-between rounded-[22px] p-4 fit:min-h-0 fit:p-3.5">
@@ -45,25 +48,30 @@ export function HumidityCard({ hass }: { hass: Hass }) {
               {Math.round(v)}
               <span className="ml-0.5 text-base font-normal text-ink-muted">%</span>
             </p>
-            <p className="mt-1 truncate text-[11px] text-ink-muted">{ENTITIES.humidity.label}</p>
+            <p className="mt-1 truncate text-[11px] text-ink-muted">{label}</p>
           </div>
           <div className="mt-2.5 fit:mt-1.5">
             <Sparkline values={hass.history.humidity} />
           </div>
         </>
       ) : (
-        <Unavailable text="Sensor belum terhubung" />
+        <Unavailable text={slot?.entityId ? "Sensor belum terhubung" : "Sensor belum diatur"} />
       )}
     </Glass>
   );
 }
 
 export function PowerCard({ hass }: { hass: Hass }) {
-  const { id, capacityVa, tariffPerKwh } = ENTITIES.power;
-  const s = hass.states[id];
+  const { config } = useConfig();
+  const powerId = config?.slots.power?.entityId;
+  const energyId = config?.slots.energy_today?.entityId;
+  const capacityVa = config?.energy.capacityVa ?? 2200;
+  const tariffPerKwh = config?.energy.tariffPerKwh ?? 1444.7;
+
+  const s = powerId ? hass.states[powerId] : undefined;
   const w = Number(s?.state);
-  const kwh = Number(hass.states[ENTITIES.energyToday.id]?.state);
-  const ok = s && Number.isFinite(w);
+  const kwh = energyId ? Number(hass.states[energyId]?.state) : Number.NaN;
+  const ok = Boolean(s) && Number.isFinite(w);
   const bars = hass.history.power.slice(-10);
   const peak = Math.max(capacityVa * 0.5, ...bars);
   const load = ok ? w / capacityVa : 0;
@@ -102,7 +110,7 @@ export function PowerCard({ hass }: { hass: Hass }) {
       ) : (
         <div className="flex flex-1 flex-col justify-center rounded-xl border border-dashed border-stone-900/15 p-2.5 text-center">
           <p className="text-xl font-semibold text-ink-muted">- W</p>
-          <Unavailable text="Watt meter belum dipasang" />
+          <Unavailable text={powerId ? "Sensor belum terhubung" : "Watt meter belum diatur"} />
         </div>
       )}
     </Glass>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfig } from "@/hooks/ConfigProvider";
 import { useHassContext } from "@/hooks/HassProvider";
 import { ActivityCard, MikrotikCard } from "./BottomCards";
 import { AcCard, CameraCard, LightsCard } from "./DeviceCards";
@@ -8,30 +9,54 @@ import { AirQualityCard, HumidityCard, PowerCard } from "./StatCards";
 
 export function Dashboard() {
   const hass = useHassContext();
+  const { config } = useConfig();
+  const modules = config?.modules;
 
-  // Setiap sel memakai `grid` agar kartu di dalamnya mengisi penuh tinggi baris (tidak naik-turun).
+  const showPrayer = modules?.prayer ?? true;
+  const showCalendar = modules?.calendar ?? true;
+  const showPrayerAgenda = showPrayer || showCalendar;
+  const showMikrotik = modules?.mikrotik ?? true;
+  const showPower = modules?.power ?? true;
+  const showAirQuality = modules?.airQuality ?? true;
+
+  // Setiap sel memakai `grid` agar kartu di dalamnya mengisi penuh tinggi baris tanpa celah kosong.
   return (
     <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 fit:h-full xl:grid-cols-12 fit:grid-rows-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-4">
-      <div className="grid grid-rows-[minmax(0,1fr)_auto] gap-4 sm:gap-5 fit:min-h-0 xl:gap-4 xl:col-span-4">
+      <div
+        className={`grid gap-4 sm:gap-5 fit:min-h-0 xl:gap-4 xl:col-span-4 ${
+          showPrayerAgenda ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
+        }`}
+      >
         <WeatherCard />
-        <PrayerAgendaCard hass={hass} />
+        {showPrayerAgenda && <PrayerAgendaCard hass={hass} />}
       </div>
-      <div className="grid fit:min-h-0 xl:col-span-3"><AcCard hass={hass} /></div>
+
+      <div className="grid fit:min-h-0 xl:col-span-3">
+        <AcCard hass={hass} />
+      </div>
+
       <div className="grid grid-rows-[minmax(0,1fr)_auto] gap-4 sm:gap-5 md:col-span-2 fit:min-h-0 xl:gap-4 xl:col-span-5">
         <CameraCard hass={hass} />
-        <div className="grid grid-cols-1 gap-4 sm:gap-5 sm:grid-cols-2">
+        <div className={`grid grid-cols-1 gap-4 sm:gap-5 ${showMikrotik ? "sm:grid-cols-2" : ""}`}>
           <ActivityCard hass={hass} />
-          <MikrotikCard hass={hass} />
+          {showMikrotik && <MikrotikCard hass={hass} />}
         </div>
       </div>
 
-      <div className="grid md:col-span-2 fit:min-h-0 xl:col-span-7"><LightsCard hass={hass} /></div>
-      <div className="grid grid-rows-[minmax(0,1fr)_auto] gap-4 sm:gap-5 md:col-span-2 fit:min-h-0 xl:gap-4 xl:col-span-5">
-        <div className="grid grid-cols-2 gap-4 sm:gap-5 fit:min-h-0 fit:gap-4">
+      <div className="grid md:col-span-2 fit:min-h-0 xl:col-span-7">
+        <LightsCard hass={hass} />
+      </div>
+
+      <div
+        className={`grid gap-4 sm:gap-5 md:col-span-2 fit:min-h-0 xl:gap-4 xl:col-span-5 ${
+          showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
+        }`}
+      >
+        <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${showPower ? "grid-cols-2" : "grid-cols-1"}`}>
           <HumidityCard hass={hass} />
-          <PowerCard hass={hass} />
+          {showPower && <PowerCard hass={hass} />}
         </div>
-        <AirQualityCard />
+        {showAirQuality && <AirQualityCard />}
       </div>
     </div>
   );
