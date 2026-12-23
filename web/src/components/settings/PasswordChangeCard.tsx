@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Field, ResultNote, SettingsSection, inputCls, primaryButtonCls } from "./fields";
 
 export interface PasswordChangeCardProps {
   envPasswordOverride: boolean;
@@ -19,9 +20,6 @@ export function PasswordChangeCard({ envPasswordOverride }: PasswordChangeCardPr
   const curId = useId();
   const newId = useId();
   const confirmId = useId();
-
-  const inputCls =
-    "h-11 w-full rounded-2xl border border-stone-900/15 bg-chip px-3.5 pr-12 text-sm text-ink outline-none transition placeholder:text-ink-muted focus:border-amber-600 focus:ring-2 focus:ring-amber-500/30";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -64,37 +62,24 @@ export function PasswordChangeCard({ envPasswordOverride }: PasswordChangeCardPr
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-stone-900/10 bg-chip-soft p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-800">
-          <KeyRound className="size-5" aria-hidden />
-        </span>
-        <div>
-          <h3 className="text-base font-semibold text-ink">Kata Sandi Admin</h3>
-          <p className="text-xs text-ink-muted">
-            Digunakan untuk membuka kunci Pengaturan dan login saat dashboard diakses dari luar rumah.
-            Mengubah kata sandi tidak merusak token Home Assistant yang tersimpan.
-          </p>
-        </div>
-      </div>
-
+    <SettingsSection
+      title="Kata sandi admin"
+      description="Dipakai untuk membuka Pengaturan dan login dari luar rumah. Mengubahnya tidak memengaruhi token Home Assistant."
+    >
       {envPasswordOverride ? (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-600/30 bg-amber-50/90 px-4 py-3 text-sm text-ink-soft">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-800" aria-hidden />
+        <div className="flex items-start gap-3 rounded-xl border border-amber-600/40 bg-amber-50 px-4 py-4 text-[15px] leading-relaxed text-ink-soft">
+          <AlertTriangle className="mt-1 size-4 shrink-0 text-amber-800" aria-hidden />
           <p>
             Kata sandi saat ini dikunci oleh variabel lingkungan{" "}
-            <code className="rounded bg-track px-1.5 py-0.5 font-mono text-xs text-ink">DASHBOARD_PASSWORD</code>{" "}
-            (mode pemulihan darurat). Hapus variabel tersebut dari <code className="font-mono text-xs">.env</code>{" "}
+            <code className="rounded bg-track px-1.5 py-0.5 font-mono text-sm text-ink">DASHBOARD_PASSWORD</code>{" "}
+            (mode pemulihan darurat). Hapus variabel tersebut dari <code className="font-mono text-sm">.env</code>{" "}
             lalu restart server agar kata sandi bisa diubah kembali melalui halaman ini.
           </p>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="space-y-1.5">
-              <label htmlFor={curId} className="block text-xs font-semibold text-ink-soft">
-                Kata sandi saat ini
-              </label>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="max-w-md space-y-6">
+            <Field id={curId} label="Kata sandi saat ini">
               <div className="relative">
                 <input
                   id={curId}
@@ -104,23 +89,20 @@ export function PasswordChangeCard({ envPasswordOverride }: PasswordChangeCardPr
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="Kata sandi aktif"
-                  className={inputCls}
+                  className={`${inputCls} pr-14`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowCurrent((v) => !v)}
                   aria-label={showCurrent ? "Sembunyikan kata sandi saat ini" : "Tampilkan kata sandi saat ini"}
-                  className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
+                  className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
                 >
-                  {showCurrent ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                  {showCurrent ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
                 </button>
               </div>
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <label htmlFor={newId} className="block text-xs font-semibold text-ink-soft">
-                Kata sandi baru (min. 8 karakter)
-              </label>
+            <Field id={newId} label="Kata sandi baru (min. 8 karakter)">
               <div className="relative">
                 <input
                   id={newId}
@@ -131,23 +113,20 @@ export function PasswordChangeCard({ envPasswordOverride }: PasswordChangeCardPr
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimal 8 karakter"
-                  className={inputCls}
+                  className={`${inputCls} pr-14`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowNew((v) => !v)}
                   aria-label={showNew ? "Sembunyikan kata sandi baru" : "Tampilkan kata sandi baru"}
-                  className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
+                  className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
                 >
-                  {showNew ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                  {showNew ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
                 </button>
               </div>
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <label htmlFor={confirmId} className="block text-xs font-semibold text-ink-soft">
-                Konfirmasi kata sandi baru
-              </label>
+            <Field id={confirmId} label="Konfirmasi kata sandi baru">
               <input
                 id={confirmId}
                 type={showNew ? "text" : "password"}
@@ -157,34 +136,18 @@ export function PasswordChangeCard({ envPasswordOverride }: PasswordChangeCardPr
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Ulangi kata sandi baru"
-                className="h-11 w-full rounded-2xl border border-stone-900/15 bg-chip px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-muted focus:border-amber-600 focus:ring-2 focus:ring-amber-500/30"
+                className={inputCls}
               />
-            </div>
+            </Field>
           </div>
 
-          {feedback && (
-            <p
-              role={feedback.kind === "error" ? "alert" : "status"}
-              className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
-                feedback.kind === "success"
-                  ? "border-emerald-600/25 bg-emerald-50/90 text-emerald-800 dark:bg-emerald-950/60"
-                  : "border-red-600/25 bg-red-50/90 text-red-700"
-              }`}
-            >
-              {feedback.kind === "success" ? (
-                <CheckCircle2 className="size-4 shrink-0" aria-hidden />
-              ) : (
-                <AlertTriangle className="size-4 shrink-0" aria-hidden />
-              )}
-              {feedback.text}
-            </p>
-          )}
+          {feedback && <ResultNote ok={feedback.kind === "success"}>{feedback.text}</ResultNote>}
 
           <div>
             <button
               type="submit"
               disabled={busy || !currentPassword || !newPassword || !confirmPassword}
-              className="inline-flex h-11 items-center gap-2 rounded-2xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
+              className={primaryButtonCls}
             >
               {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
               {busy ? "Memperbarui..." : "Ubah Kata Sandi"}
@@ -192,6 +155,6 @@ export function PasswordChangeCard({ envPasswordOverride }: PasswordChangeCardPr
           </div>
         </form>
       )}
-    </section>
+    </SettingsSection>
   );
 }

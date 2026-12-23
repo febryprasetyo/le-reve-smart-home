@@ -12,11 +12,9 @@ import {
   Lock,
   LockOpen,
   RefreshCw,
-  RotateCcw,
-  Save,
   Search,
-  ShieldCheck,
   Upload,
+  X,
 } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
 import { useHassContext } from "@/hooks/HassProvider";
@@ -45,8 +43,16 @@ import { DeviceListEditor } from "../settings/DeviceListEditor";
 import { EntityPicker } from "../settings/EntityPicker";
 import { PasswordChangeCard } from "../settings/PasswordChangeCard";
 import { PasswordUnlockDialog } from "../settings/PasswordUnlockDialog";
+import {
+  Field,
+  ResultNote,
+  SettingsSection,
+  inputCls,
+  primaryButtonCls,
+  secondaryButtonCls,
+} from "../settings/fields";
 import { PageTitle } from "../Shell";
-import { CardTitle, Dot, Glass } from "../ui";
+import { Dot, Glass } from "../ui";
 
 type TabKey = "koneksi" | "perangkat" | "lokasi" | "modul" | "backup";
 
@@ -140,12 +146,22 @@ const MAIN_SLOTS: Array<{
   { key: "wifi_devices", label: "Jumlah perangkat Wi-Fi", domains: ["sensor"], placeholder: "sensor.wifi_devices" },
 ];
 
+const DEVICE_GROUPS: Array<{ kind: DeviceItem["kind"]; title: string; addLabel: string }> = [
+  { kind: "light", title: "Lampu", addLabel: "Tambah Lampu" },
+  { kind: "ac", title: "AC", addLabel: "Tambah AC" },
+  { kind: "camera", title: "Kamera CCTV", addLabel: "Tambah Kamera" },
+  { kind: "switch", title: "Saklar", addLabel: "Tambah Saklar" },
+  { kind: "script", title: "Script dan skenario", addLabel: "Tambah Script" },
+  { kind: "sensor", title: "Sensor", addLabel: "Tambah Sensor" },
+  { kind: "network", title: "Perangkat jaringan", addLabel: "Tambah Jaringan" },
+];
+
 const PRAYER_SLOTS: Array<{ key: EntitySlotKey; label: string }> = [
-  { key: "prayer_subuh", label: "Fallback Sholat Subuh" },
-  { key: "prayer_dzuhur", label: "Fallback Sholat Dzuhur" },
-  { key: "prayer_ashar", label: "Fallback Sholat Ashar" },
-  { key: "prayer_maghrib", label: "Fallback Sholat Maghrib" },
-  { key: "prayer_isya", label: "Fallback Sholat Isya" },
+  { key: "prayer_subuh", label: "Subuh" },
+  { key: "prayer_dzuhur", label: "Dzuhur" },
+  { key: "prayer_ashar", label: "Ashar" },
+  { key: "prayer_maghrib", label: "Maghrib" },
+  { key: "prayer_isya", label: "Isya" },
 ];
 
 const ALL_SLOT_KEYS: EntitySlotKey[] = [
@@ -845,189 +861,141 @@ export function PengaturanPage() {
     });
   }
 
-  const inputCls =
-    "h-11 w-full rounded-2xl border border-stone-900/15 bg-chip px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-muted focus:border-amber-600 focus:ring-2 focus:ring-amber-500/30";
+  const showFrigateFields =
+    draft?.frigate.enabled ||
+    Boolean(initialDraft?.frigate.url) ||
+    secrets.hasFrigatePassword ||
+    secrets.hasFrigateToken;
+
+  const haStatus = !config?.haConfigured
+    ? "Belum dikonfigurasi"
+    : hass.error
+      ? "Terputus"
+      : "Terhubung";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <PageTitle
-          title="Pengaturan"
-          subtitle="Konfigurasi Home Assistant, Frigate CCTV, perangkat, lokasi, dan backup"
-        />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${
+    <div className="solid-panels space-y-5">
+      <Glass className="sm:p-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <PageTitle
+            title="Pengaturan"
+            subtitle={
               unlocked
-                ? "border-emerald-600/30 bg-emerald-50/85 text-emerald-800 dark:bg-emerald-950/60"
-                : "border-stone-900/15 bg-chip text-ink-soft"
-            }`}
-          >
-            {unlocked ? <LockOpen className="size-3.5" aria-hidden /> : <Lock className="size-3.5" aria-hidden />}
-            {unlocked ? "Terbuka (Edit)" : "Terkunci"}
-          </span>
-
+                ? "Kunci terbuka. Perubahan baru berlaku setelah disimpan."
+                : "Terkunci. Buka kunci untuk mengubah koneksi, perangkat, dan lokasi."
+            }
+          />
           {unlocked ? (
             <button
               type="button"
               onClick={() => void handleLock()}
               disabled={locking}
-              className="inline-flex h-11 items-center gap-2 rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink transition hover:bg-track disabled:opacity-60"
+              className={secondaryButtonCls}
             >
               {locking ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
-              Kunci
+              Kunci Pengaturan
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => setUnlockOpen(true)}
-              className="inline-flex h-11 items-center gap-2 rounded-2xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700"
-            >
+            <button type="button" onClick={() => setUnlockOpen(true)} className={primaryButtonCls}>
               <LockOpen className="size-4" aria-hidden />
               Buka Kunci Pengaturan
             </button>
           )}
         </div>
-      </div>
 
-      {banner && (
-        <div
-          role={banner.kind === "error" ? "alert" : "status"}
-          className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            banner.kind === "success"
-              ? "border-emerald-600/25 bg-emerald-50/90 text-emerald-800 dark:bg-emerald-950/60"
-              : "border-red-600/25 bg-red-50/90 text-red-700"
-          }`}
-        >
-          {banner.kind === "success" ? (
-            <CheckCircle2 className="size-4 shrink-0" aria-hidden />
-          ) : (
-            <AlertTriangle className="size-4 shrink-0" aria-hidden />
-          )}
-          <span className="min-w-0 flex-1">{banner.text}</span>
-        </div>
-      )}
-
-      <div className="grid gap-5 md:grid-cols-3">
-        <Glass>
-          <CardTitle>Koneksi HA</CardTitle>
-          <p className="flex items-center gap-2 text-lg font-semibold text-ink">
-            <Dot ok={Boolean(config?.haConfigured) && !hass.error} />
-            {!config?.haConfigured
-              ? "Belum Dikonfigurasi"
-              : hass.error
-                ? "Terputus"
-                : "Terhubung"}
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">
-            {config?.haConfigured
-              ? "Token disimpan terenkripsi AES-256-GCM di SQLite server."
-              : "Buka kunci pengaturan atau jalankan Setup Wizard."}
-          </p>
-        </Glass>
-        <Glass>
-          <CardTitle>Frigate CCTV</CardTitle>
-          <p className="flex items-center gap-2 text-lg font-semibold text-ink">
-            <Dot ok={Boolean(config?.frigateConfigured)} />
-            {config?.frigateConfigured ? "Aktif (Hybrid)" : "Nonaktif (HA saja)"}
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">
-            Mode default: {config?.frigateDefaultMode === "mjpeg" ? "Live MJPEG" : "Snapshot"}.
-          </p>
-        </Glass>
-        <Glass>
-          <CardTitle>Entity Terdeteksi</CardTitle>
-          <p className="text-4xl font-semibold tabular-nums text-ink">
-            {foundCount}
-            <span className="text-xl text-ink-muted"> / {summaryRows.length}</span>
-          </p>
-          <p className="mt-1 text-sm text-ink-muted">
-            Rumah: <span className="font-medium text-ink">{config?.branding.appName ?? "Le Rêve"}</span>
-          </p>
-        </Glass>
-      </div>
+        <dl className="mt-6 grid gap-x-8 gap-y-3 border-t border-stone-900/15 pt-5 sm:grid-cols-3 max-sm:*:flex max-sm:*:items-center max-sm:*:justify-between">
+          <div>
+            <dt className="text-sm text-ink-muted">Home Assistant</dt>
+            <dd className="sm:mt-1 flex items-center gap-2 text-base font-semibold text-ink">
+              <Dot ok={Boolean(config?.haConfigured) && !hass.error} />
+              {haStatus}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-ink-muted">Frigate CCTV</dt>
+            <dd className="sm:mt-1 text-base font-semibold text-ink">
+              {config?.frigateConfigured
+                ? `Aktif, ${config.frigateDefaultMode === "mjpeg" ? "Live MJPEG" : "Snapshot"}`
+                : "Tidak dipakai"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-ink-muted">Entity terdeteksi</dt>
+            <dd className="sm:mt-1 text-base font-semibold tabular-nums text-ink">
+              {foundCount} dari {summaryRows.length}
+            </dd>
+          </div>
+        </dl>
+      </Glass>
 
       {!unlocked || statusLoading ? (
-        <>
-          <Glass>
-            <CardTitle
-              right={
-                <Link
-                  href="/setup"
-                  className="inline-flex h-11 items-center rounded-2xl border border-stone-900/15 bg-chip px-4 text-xs font-semibold text-ink hover:bg-track"
-                >
-                  Setup Wizard
-                </Link>
-              }
-            >
-              Pemetaan Entity Aktif (Baca Saja)
-            </CardTitle>
-            {summaryRows.length === 0 ? (
-              <p className="text-sm text-ink-muted">
-                Belum ada perangkat atau slot entity yang terdaftar. Buka kunci pengaturan untuk menambahkan.
-              </p>
-            ) : (
-              <div className="grid gap-x-8 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
-                {summaryGroups.map((group) => (
-                  <section key={group}>
-                    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                      {group}
-                    </h3>
-                    <ul className="divide-y divide-stone-900/10">
-                      {summaryRows
-                        .filter((r) => r.group === group)
-                        .map((r) => {
-                          const s = hass.states[r.id];
-                          return (
-                            <li key={`${r.group}-${r.id}`} className="flex items-center gap-3 py-2">
-                              <Dot ok={Boolean(s)} />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-sm text-ink">{r.name}</span>
-                                <span className="block truncate font-mono text-xs text-ink-muted" title={r.id}>
-                                  {r.id}
-                                </span>
-                              </span>
-                              <span className="max-w-24 truncate text-right text-xs text-ink-soft">
-                                {s ? s.state : "tidak ada"}
-                              </span>
-                            </li>
-                          );
-                        })}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            )}
-          </Glass>
-
-          <Glass>
-            <CardTitle>
-              <span className="inline-flex items-center gap-2">
-                <ShieldCheck className="size-5 text-amber-700" aria-hidden />
-                Keamanan Konfigurasi
-              </span>
-            </CardTitle>
-            <p className="max-w-3xl text-sm text-ink-soft">
-              Perubahan koneksi, perangkat, lokasi, dan backup dikunci dengan cookie admin terpisah (berlaku 30 menit).
-              Kredensial Home Assistant dan Frigate dienkripsi di database lokal dan tidak pernah dikirim ke browser.
+        <SettingsSection
+          title="Entity yang dipakai dashboard"
+          description="Daftar ini hanya bisa dibaca. Kredensial Home Assistant dan Frigate dienkripsi di database lokal dan tidak pernah dikirim ke browser."
+          action={
+            <Link href="/setup" className={secondaryButtonCls}>
+              Setup Wizard
+            </Link>
+          }
+        >
+          {summaryRows.length === 0 ? (
+            <p className="text-[15px] leading-relaxed text-ink-soft">
+              Belum ada perangkat yang terdaftar. Buka kunci pengaturan untuk menambahkan, atau jalankan Setup Wizard.
             </p>
-          </Glass>
-        </>
+          ) : (
+            <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
+              {summaryGroups.map((group) => (
+                <section key={group}>
+                  <h3 className="border-b border-stone-900/15 pb-2 text-base font-semibold text-ink">{group}</h3>
+                  <ul className="divide-y divide-stone-900/10">
+                    {summaryRows
+                      .filter((r) => r.group === group)
+                      .map((r) => {
+                        const s = hass.states[r.id];
+                        return (
+                          <li key={`${r.group}-${r.id}`} className="flex items-center gap-3 py-3">
+                            <Dot ok={Boolean(s)} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[15px] font-medium text-ink">{r.name}</span>
+                              <span className="block truncate font-mono text-[13px] text-ink-muted" title={r.id}>
+                                {r.id}
+                              </span>
+                            </span>
+                            <span className="max-w-28 truncate text-right text-sm text-ink-soft">
+                              {s ? s.state : "tidak ada"}
+                            </span>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </SettingsSection>
       ) : adminLoading || !draft ? (
         <Glass>
-          <div className="flex items-center justify-center gap-3 py-14 text-sm text-ink-muted">
-            <LoaderCircle className="size-5 animate-spin text-amber-700" aria-hidden />
-            Memuat panel editor pengaturan...
+          <div className="flex items-center justify-center gap-3 py-14 text-[15px] text-ink-soft">
+            {adminLoading ? (
+              <>
+                <LoaderCircle className="size-5 animate-spin text-amber-700" aria-hidden />
+                Memuat pengaturan...
+              </>
+            ) : (
+              <button type="button" onClick={() => void loadAdminSettings()} className={secondaryButtonCls}>
+                <RefreshCw className="size-4" aria-hidden />
+                Muat ulang pengaturan
+              </button>
+            )}
           </div>
         </Glass>
       ) : (
-        <Glass className="space-y-5">
-          <div className="flex flex-col gap-3 border-b border-stone-900/10 pb-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="grid gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
+          <div className="glass min-w-0 self-start rounded-[28px] p-2 lg:sticky lg:top-0">
             <div
               role="tablist"
               aria-label="Kategori pengaturan"
-              className="no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:pb-0"
+              className="no-scrollbar flex gap-1 overflow-x-auto rounded-[20px] lg:flex-col"
             >
               {TABS.map((tab) => {
                 const selected = activeTab === tab.id;
@@ -1040,10 +1008,8 @@ export function PengaturanPage() {
                     aria-selected={selected}
                     aria-controls={`panel-${tab.id}`}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`h-11 shrink-0 rounded-2xl px-4 text-sm font-semibold transition ${
-                      selected
-                        ? "bg-amber-600 text-white shadow-sm"
-                        : "border border-stone-900/12 bg-chip text-ink-soft hover:bg-track"
+                    className={`h-12 shrink-0 rounded-[20px] px-4 text-left text-[15px] font-semibold transition ${
+                      selected ? "bg-amber-600 text-white" : "text-ink-soft hover:bg-track hover:text-ink"
                     }`}
                   >
                     {tab.label}
@@ -1051,43 +1017,21 @@ export function PengaturanPage() {
                 );
               })}
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {isDirty && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-600/35 bg-amber-50/90 px-3 py-1 text-xs font-semibold text-amber-800">
-                  Belum disimpan
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleDiscard}
-                disabled={!isDirty || saving}
-                className="inline-flex h-11 items-center gap-1.5 rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink-soft transition hover:bg-track disabled:opacity-45"
-              >
-                <RotateCcw className="size-4" aria-hidden />
-                Batalkan
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleSave()}
-                disabled={!isDirty || saving}
-                className="inline-flex h-11 items-center gap-2 rounded-2xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-50"
-              >
-                {saving ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Save className="size-4" aria-hidden />}
-                {saving ? "Menyimpan..." : "Simpan Perubahan"}
-              </button>
-            </div>
           </div>
 
-          {activeTab === "koneksi" && (
-            <div id="panel-koneksi" role="tabpanel" aria-labelledby="tab-koneksi" className="space-y-6">
-              <section className="space-y-4">
-                <h3 className="text-base font-semibold text-ink">Home Assistant</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-ha-url" className="block text-xs font-semibold text-ink-soft">
-                      URL Home Assistant
-                    </label>
+          <div
+            id={`panel-${activeTab}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${activeTab}`}
+            className="min-w-0 space-y-5"
+          >
+            {activeTab === "koneksi" && (
+              <>
+                <SettingsSection
+                  title="Home Assistant"
+                  description="Alamat server dan token akses yang dipakai dashboard untuk membaca dan mengendalikan perangkat."
+                >
+                  <Field id="cfg-ha-url" label="URL Home Assistant">
                     <input
                       id="cfg-ha-url"
                       type="url"
@@ -1096,582 +1040,486 @@ export function PengaturanPage() {
                       placeholder="http://192.168.1.10:8123"
                       className={inputCls}
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-ha-token" className="block text-xs font-semibold text-ink-soft">
-                      Token Baru (opsional)
-                    </label>
+                  </Field>
+                  <Field
+                    id="cfg-ha-token"
+                    label="Token akses"
+                    hint={
+                      secrets.hasHaToken
+                        ? `Token tersimpan (${secrets.haTokenHint ?? "****"}). Kosongkan jika tidak ingin menggantinya.`
+                        : "Buat Long-Lived Access Token di halaman profil Home Assistant."
+                    }
+                  >
                     <div className="relative">
                       <input
                         id="cfg-ha-token"
                         type={showHaToken ? "text" : "password"}
+                        autoComplete="off"
                         disabled={clearHaToken}
                         value={haToken}
                         onChange={(e) => setHaToken(e.target.value)}
-                        placeholder={
-                          secrets.hasHaToken
-                            ? `Tersimpan (${secrets.haTokenHint ?? "****"}). Kosongkan jika tetap.`
-                            : "Masukkan Long-Lived Access Token"
-                        }
-                        className={`${inputCls} pr-12 font-mono text-xs disabled:opacity-50`}
+                        placeholder={secrets.hasHaToken ? "Token baru" : "Tempel token di sini"}
+                        className={`${inputCls} pr-14`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowHaToken((s) => !s)}
                         aria-label={showHaToken ? "Sembunyikan token" : "Tampilkan token"}
-                        className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
+                        className="absolute right-0.5 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-ink-muted hover:bg-track hover:text-ink"
                       >
-                        {showHaToken ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                        {showHaToken ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
                       </button>
                     </div>
-                  </div>
-                </div>
+                  </Field>
 
-                {secrets.hasHaToken && (
-                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 text-xs font-medium text-ink-soft">
-                    <input
-                      type="checkbox"
-                      checked={clearHaToken}
-                      onChange={(e) => {
-                        setClearHaToken(e.target.checked);
-                        if (e.target.checked) setHaToken("");
-                      }}
-                      className="size-4 accent-red-600"
-                    />
-                    Hapus token HA yang tersimpan saat menyimpan perubahan
-                  </label>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleTestHa()}
-                    disabled={haTesting}
-                    className="inline-flex h-11 items-center gap-2 rounded-2xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
-                  >
-                    {haTesting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                    Tes Koneksi HA
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDiscoverHa()}
-                    disabled={discoverLoading}
-                    className="inline-flex h-11 items-center gap-2 rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink hover:bg-track disabled:opacity-60"
-                  >
-                    <RefreshCw className={`size-4 ${discoverLoading ? "animate-spin" : ""}`} aria-hidden />
-                    Sinkronisasi Discovery ({discovered.length})
-                  </button>
-                </div>
-
-                {haTestResult && (
-                  <p
-                    role={haTestResult.ok ? "status" : "alert"}
-                    className={`rounded-2xl border px-4 py-2.5 text-sm ${
-                      haTestResult.ok
-                        ? "border-emerald-600/25 bg-emerald-50/90 text-emerald-800 dark:bg-emerald-950/60"
-                        : "border-red-600/25 bg-red-50/90 text-red-700"
-                    }`}
-                  >
-                    {haTestResult.ok
-                      ? `Terhubung ke HA ${haTestResult.version ?? ""} · ${haTestResult.entityCount ?? 0} entity · ${haTestResult.latencyMs ?? 0} ms`
-                      : haTestResult.error ?? "Tes koneksi gagal."}
-                  </p>
-                )}
-                {discoverError && (
-                  <p role="alert" className="rounded-2xl border border-red-600/25 bg-red-50/90 px-4 py-2.5 text-sm text-red-700">
-                    {discoverError}
-                  </p>
-                )}
-              </section>
-
-              <section className="space-y-4 border-t border-stone-900/10 pt-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-ink">Frigate Direct API (Opsional)</h3>
-                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 text-sm font-medium text-ink">
-                    <input
-                      type="checkbox"
-                      checked={draft.frigate.enabled}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          frigate: { ...draft.frigate, enabled: e.target.checked },
-                        })
-                      }
-                      className="size-4 accent-amber-600"
-                    />
-                    Aktifkan Frigate
-                  </label>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-frigate-url" className="block text-xs font-semibold text-ink-soft">
-                      URL Frigate
-                    </label>
-                    <input
-                      id="cfg-frigate-url"
-                      type="url"
-                      value={draft.frigate.url}
-                      onChange={(e) =>
-                        setDraft({ ...draft, frigate: { ...draft.frigate, url: e.target.value } })
-                      }
-                      placeholder="http://192.168.1.20:5000"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-frigate-mode" className="block text-xs font-semibold text-ink-soft">
-                      Mode stream default
-                    </label>
-                    <select
-                      id="cfg-frigate-mode"
-                      value={draft.frigate.defaultMode}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          frigate: {
-                            ...draft.frigate,
-                            defaultMode: e.target.value as CameraStreamMode,
-                          },
-                        })
-                      }
-                      className={inputCls}
-                    >
-                      <option value="snapshot">Snapshot</option>
-                      <option value="mjpeg">Live MJPEG</option>
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-frigate-user" className="block text-xs font-semibold text-ink-soft">
-                      Username (opsional)
-                    </label>
-                    <input
-                      id="cfg-frigate-user"
-                      type="text"
-                      value={draft.frigate.username ?? ""}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          frigate: { ...draft.frigate, username: e.target.value },
-                        })
-                      }
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-frigate-pass" className="block text-xs font-semibold text-ink-soft">
-                      Password baru (opsional)
-                    </label>
-                    <input
-                      id="cfg-frigate-pass"
-                      type="password"
-                      disabled={clearFrigateAuth}
-                      value={frigatePassword}
-                      onChange={(e) => setFrigatePassword(e.target.value)}
-                      placeholder={
-                        secrets.hasFrigatePassword ? "Tersimpan. Kosongkan jika tetap." : "Opsional"
-                      }
-                      className={`${inputCls} disabled:opacity-50`}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="cfg-frigate-token" className="block text-xs font-semibold text-ink-soft">
-                    Bearer Token Frigate baru (opsional)
-                  </label>
-                  <input
-                    id="cfg-frigate-token"
-                    type="password"
-                    disabled={clearFrigateAuth}
-                    value={frigateToken}
-                    onChange={(e) => setFrigateToken(e.target.value)}
-                    placeholder={
-                      secrets.hasFrigateToken ? "Tersimpan. Kosongkan jika tetap." : "Opsional"
-                    }
-                    className={`${inputCls} font-mono text-xs disabled:opacity-50`}
-                  />
-                </div>
-
-                {(secrets.hasFrigatePassword || secrets.hasFrigateToken) && (
-                  <label className="inline-flex h-11 cursor-pointer items-center gap-2 text-xs font-medium text-ink-soft">
-                    <input
-                      type="checkbox"
-                      checked={clearFrigateAuth}
-                      onChange={(e) => {
-                        setClearFrigateAuth(e.target.checked);
-                        if (e.target.checked) {
-                          setFrigatePassword("");
-                          setFrigateToken("");
-                        }
-                      }}
-                      className="size-4 accent-red-600"
-                    />
-                    Hapus kredensial Frigate yang tersimpan saat menyimpan perubahan
-                  </label>
-                )}
-
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void handleTestFrigate()}
-                    disabled={frigateTesting}
-                    className="inline-flex h-11 items-center gap-2 rounded-2xl border border-amber-600/40 bg-amber-50/90 px-4 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
-                  >
-                    {frigateTesting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                    Tes Frigate
-                  </button>
-                  {frigateTestResult && (
-                    <span
-                      role={frigateTestResult.ok ? "status" : "alert"}
-                      className={`rounded-2xl border px-3.5 py-2 text-sm ${
-                        frigateTestResult.ok
-                          ? "border-emerald-600/25 bg-emerald-50/90 text-emerald-800 dark:bg-emerald-950/60"
-                          : "border-red-600/25 bg-red-50/90 text-red-700"
-                      }`}
-                    >
-                      {frigateTestResult.ok
-                        ? `Frigate ${frigateTestResult.version ?? ""} · ${frigateTestResult.cameras.length} kamera · ${frigateTestResult.latencyMs ?? 0} ms`
-                        : frigateTestResult.error ?? "Tes Frigate gagal."}
-                    </span>
-                  )}
-                </div>
-
-                {frigateCameras.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold text-ink-muted">Kamera terdeteksi:</span>
-                    {frigateCameras.map((cam) => (
-                      <span
-                        key={cam}
-                        className="rounded-full bg-track px-2.5 py-1 font-mono text-xs text-ink"
-                      >
-                        {cam}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
-
-          {activeTab === "perangkat" && (
-            <div id="panel-perangkat" role="tabpanel" aria-labelledby="tab-perangkat" className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-900/10 bg-chip-soft px-4 py-3">
-                <p className="text-sm text-ink-soft">
-                  {discovered.length > 0
-                    ? `${discovered.length} entity dimuat dari Home Assistant.`
-                    : "Klik Muat Discovery untuk memilih entity dari daftar Home Assistant, atau ketik manual."}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void handleDiscoverHa()}
-                  disabled={discoverLoading}
-                  className="inline-flex h-11 items-center gap-2 rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink hover:bg-track disabled:opacity-60"
-                >
-                  <RefreshCw className={`size-4 ${discoverLoading ? "animate-spin" : ""}`} aria-hidden />
-                  Muat Discovery
-                </button>
-              </div>
-
-              <DeviceListEditor
-                kind="light"
-                title="Lampu"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                addLabel="Tambah Lampu"
-              />
-              <DeviceListEditor
-                kind="ac"
-                title="AC / Iklim"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                addLabel="Tambah AC"
-              />
-              <DeviceListEditor
-                kind="camera"
-                title="Kamera CCTV"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                frigateCameras={frigateCameras}
-                addLabel="Tambah Kamera"
-              />
-              <DeviceListEditor
-                kind="switch"
-                title="Switch Custom"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                addLabel="Tambah Switch"
-              />
-              <DeviceListEditor
-                kind="script"
-                title="Script / Skenario Custom"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                addLabel="Tambah Script"
-              />
-              <DeviceListEditor
-                kind="sensor"
-                title="Sensor Custom"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                addLabel="Tambah Sensor"
-              />
-              <DeviceListEditor
-                kind="network"
-                title="Perangkat Jaringan / Ping"
-                devices={draft.devices}
-                onChange={(devices) => setDraft({ ...draft, devices })}
-                entities={discovered}
-                entitiesLoading={discoverLoading}
-                entitiesError={discoverError}
-                addLabel="Tambah Jaringan"
-              />
-
-              <section className="space-y-4 border-t border-stone-900/10 pt-5">
-                <h3 className="text-base font-semibold text-ink">Slot Entity Kartu Utama</h3>
-                <div className="grid gap-4 md:grid-cols-2">
-                  {MAIN_SLOTS.map((def) => {
-                    const current = draft.slots[def.key];
-                    return (
-                      <div key={def.key} className="space-y-2">
-                        <EntityPicker
-                          id={`cfg-slot-${def.key}`}
-                          label={def.label}
-                          entities={discovered}
-                          domainFilter={def.domains}
-                          value={current?.entityId ?? ""}
-                          loading={discoverLoading}
-                          error={discoverError}
-                          placeholder={def.placeholder}
-                          onChange={(entityId) => updateSlot(def.key, entityId)}
-                        />
-                        {def.key === "humidity" && current?.entityId && (
-                          <input
-                            type="text"
-                            value={current.label ?? ""}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                slots: {
-                                  ...draft.slots,
-                                  humidity: { ...current, label: e.target.value },
-                                },
-                              })
-                            }
-                            placeholder="Label kelembapan, mis. RH · Kamar Utama"
-                            className={inputCls}
-                          />
-                        )}
-                        {def.key === "person" && current?.entityId && (
-                          <input
-                            type="text"
-                            value={typeof current.meta?.area === "string" ? current.meta.area : ""}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                slots: {
-                                  ...draft.slots,
-                                  person: {
-                                    ...current,
-                                    meta: { ...current.meta, area: e.target.value },
-                                  },
-                                },
-                              })
-                            }
-                            placeholder="Area deteksi, mis. Carport"
-                            className={inputCls}
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <details className="rounded-2xl border border-stone-900/10 bg-chip-soft p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-ink">
-                    Slot fallback sensor jadwal sholat HA (opsional)
-                  </summary>
-                  <div className="mt-4 grid gap-4 md:grid-cols-2">
-                    {PRAYER_SLOTS.map((slot) => (
-                      <EntityPicker
-                        key={slot.key}
-                        id={`cfg-slot-${slot.key}`}
-                        label={slot.label}
-                        entities={discovered}
-                        domainFilter={["sensor"]}
-                        value={draft.slots[slot.key]?.entityId ?? ""}
-                        loading={discoverLoading}
-                        error={discoverError}
-                        placeholder="sensor.next_prayer"
-                        onChange={(entityId) => updateSlot(slot.key, entityId)}
+                  {secrets.hasHaToken && (
+                    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] text-ink-soft">
+                      <input
+                        type="checkbox"
+                        checked={clearHaToken}
+                        onChange={(e) => {
+                          setClearHaToken(e.target.checked);
+                          if (e.target.checked) setHaToken("");
+                        }}
+                        className="size-5 shrink-0 accent-red-600"
                       />
-                    ))}
+                      Hapus token tersimpan saat perubahan disimpan
+                    </label>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleTestHa()}
+                      disabled={haTesting}
+                      className={secondaryButtonCls}
+                    >
+                      {haTesting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                      Tes Koneksi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDiscoverHa()}
+                      disabled={discoverLoading}
+                      className={secondaryButtonCls}
+                    >
+                      <RefreshCw className={`size-4 ${discoverLoading ? "animate-spin" : ""}`} aria-hidden />
+                      {discovered.length > 0 ? `Muat Ulang Entity (${discovered.length})` : "Muat Daftar Entity"}
+                    </button>
                   </div>
-                </details>
-              </section>
-            </div>
-          )}
 
-          {activeTab === "lokasi" && (
-            <div id="panel-lokasi" role="tabpanel" aria-labelledby="tab-lokasi" className="space-y-6">
-              <section className="space-y-3">
-                <h3 className="text-base font-semibold text-ink">Cuaca BMKG</h3>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    id="cfg-bmkg"
-                    type="text"
-                    aria-label="Kode wilayah BMKG adm4"
-                    value={draft.location.bmkgAdm4}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        location: { ...draft.location, bmkgAdm4: e.target.value },
-                      })
-                    }
-                    placeholder="32.16.01.2001"
-                    className={`${inputCls} font-mono sm:flex-1`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleCheckBmkg()}
-                    disabled={bmkgLoading}
-                    className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border border-amber-600/40 bg-amber-50/90 px-4 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
-                  >
-                    {bmkgLoading && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                    Cek Wilayah
-                  </button>
-                </div>
-                {bmkgResult && (
-                  <p
-                    role={bmkgResult.ok ? "status" : "alert"}
-                    className={`text-xs ${bmkgResult.ok ? "text-emerald-700" : "text-red-700"}`}
-                  >
-                    {bmkgResult.ok
-                      ? `Wilayah valid: ${[bmkgResult.desa, bmkgResult.kecamatan, bmkgResult.kotkab, bmkgResult.provinsi]
-                          .filter(Boolean)
-                          .join(", ")}`
-                      : bmkgResult.error}
-                  </p>
-                )}
-                {draft.location.bmkgLabel && (
-                  <p className="text-xs text-ink-muted">Label tersimpan: {draft.location.bmkgLabel}</p>
-                )}
-              </section>
+                  {haTestResult && (
+                    <ResultNote ok={haTestResult.ok}>
+                      {haTestResult.ok
+                        ? `Terhubung ke HA ${haTestResult.version ?? ""} · ${haTestResult.entityCount ?? 0} entity · ${haTestResult.latencyMs ?? 0} ms`
+                        : haTestResult.error ?? "Tes koneksi gagal."}
+                    </ResultNote>
+                  )}
+                  {discoverError && <ResultNote ok={false}>{discoverError}</ResultNote>}
+                </SettingsSection>
 
-              <section className="space-y-3 border-t border-stone-900/10 pt-5">
-                <h3 className="text-base font-semibold text-ink">Jadwal Sholat (Kemenag / MyQuran)</h3>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    id="cfg-prayer-search"
-                    type="text"
-                    aria-label="Cari kota jadwal sholat"
-                    value={prayerQuery}
-                    onChange={(e) => setPrayerQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void handleSearchPrayer();
-                      }
-                    }}
-                    placeholder="Cari nama kota atau kabupaten"
-                    className={`${inputCls} sm:flex-1`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleSearchPrayer()}
-                    disabled={prayerLoading}
-                    className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink hover:bg-track disabled:opacity-60"
-                  >
-                    {prayerLoading ? (
-                      <LoaderCircle className="size-4 animate-spin" aria-hidden />
-                    ) : (
-                      <Search className="size-4" aria-hidden />
-                    )}
-                    Cari Kota
-                  </button>
-                </div>
-                <p className="text-xs text-ink-muted">
-                  Kota aktif:{" "}
-                  <strong className="text-ink">
-                    {draft.location.prayerCityLabel || draft.location.prayerCityId} ({draft.location.prayerCityId})
-                  </strong>
-                </p>
-                {prayerError && <p className="text-xs text-red-700">{prayerError}</p>}
-                {prayerResults.length > 0 && (
-                  <ul className="max-h-44 space-y-1 overflow-y-auto rounded-2xl border border-stone-900/10 bg-chip-soft p-2">
-                    {prayerResults.map((city) => (
-                      <li key={city.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
+                <SettingsSection
+                  title="Frigate Direct API"
+                  description="Opsional. Hubungkan langsung ke Frigate untuk stream kamera dan riwayat deteksi."
+                  action={
+                    <label className="inline-flex h-11 cursor-pointer items-center gap-3 text-[15px] font-medium text-ink">
+                      <input
+                        type="checkbox"
+                        checked={draft.frigate.enabled}
+                        onChange={(e) =>
+                          setDraft({ ...draft, frigate: { ...draft.frigate, enabled: e.target.checked } })
+                        }
+                        className="size-5 accent-amber-600"
+                      />
+                      Aktifkan Frigate
+                    </label>
+                  }
+                >
+                  {showFrigateFields && (
+                    <>
+                      <Field id="cfg-frigate-url" label="URL Frigate">
+                        <input
+                          id="cfg-frigate-url"
+                          type="url"
+                          value={draft.frigate.url}
+                          onChange={(e) =>
+                            setDraft({ ...draft, frigate: { ...draft.frigate, url: e.target.value } })
+                          }
+                          placeholder="http://192.168.1.20:5000"
+                          className={inputCls}
+                        />
+                      </Field>
+                      <Field id="cfg-frigate-mode" label="Mode stream awal">
+                        <select
+                          id="cfg-frigate-mode"
+                          value={draft.frigate.defaultMode}
+                          onChange={(e) =>
                             setDraft({
                               ...draft,
-                              location: {
-                                ...draft.location,
-                                prayerCityId: city.id,
-                                prayerCityLabel: city.lokasi,
-                              },
-                            });
-                            setPrayerResults([]);
-                          }}
-                          className="flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-sm text-ink hover:bg-track"
+                              frigate: { ...draft.frigate, defaultMode: e.target.value as CameraStreamMode },
+                            })
+                          }
+                          className={inputCls}
                         >
-                          <span className="truncate">{city.lokasi}</span>
-                          <span className="ml-2 font-mono text-xs text-ink-muted">{city.id}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                          <option value="snapshot">Snapshot</option>
+                          <option value="mjpeg">Live MJPEG</option>
+                        </select>
+                      </Field>
 
-                <div className="grid gap-4 pt-2 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-rain-area" className="block text-xs font-semibold text-ink-soft">
-                      Label area peringatan hujan
-                    </label>
+                      <div className="space-y-6 border-t border-stone-900/15 pt-6">
+                        <div>
+                          <h3 className="text-base font-semibold text-ink">Login Frigate</h3>
+                          <p className="mt-1 text-sm leading-relaxed text-ink-muted">
+                            Isi hanya jika Frigate Anda memakai autentikasi.
+                          </p>
+                        </div>
+                        <div className="grid gap-6 sm:grid-cols-2">
+                          <Field id="cfg-frigate-user" label="Username">
+                            <input
+                              id="cfg-frigate-user"
+                              type="text"
+                              autoComplete="off"
+                              value={draft.frigate.username ?? ""}
+                              onChange={(e) =>
+                                setDraft({ ...draft, frigate: { ...draft.frigate, username: e.target.value } })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+                          <Field
+                            id="cfg-frigate-pass"
+                            label="Password"
+                            hint={secrets.hasFrigatePassword ? "Tersimpan. Kosongkan jika tetap." : undefined}
+                          >
+                            <input
+                              id="cfg-frigate-pass"
+                              type="password"
+                              autoComplete="new-password"
+                              disabled={clearFrigateAuth}
+                              value={frigatePassword}
+                              onChange={(e) => setFrigatePassword(e.target.value)}
+                              className={inputCls}
+                            />
+                          </Field>
+                        </div>
+                        <Field
+                          id="cfg-frigate-token"
+                          label="Bearer token"
+                          hint={
+                            secrets.hasFrigateToken
+                              ? "Tersimpan. Kosongkan jika tetap."
+                              : "Alternatif untuk username dan password."
+                          }
+                        >
+                          <input
+                            id="cfg-frigate-token"
+                            type="password"
+                            autoComplete="off"
+                            disabled={clearFrigateAuth}
+                            value={frigateToken}
+                            onChange={(e) => setFrigateToken(e.target.value)}
+                            className={inputCls}
+                          />
+                        </Field>
+
+                        {(secrets.hasFrigatePassword || secrets.hasFrigateToken) && (
+                          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] text-ink-soft">
+                            <input
+                              type="checkbox"
+                              checked={clearFrigateAuth}
+                              onChange={(e) => {
+                                setClearFrigateAuth(e.target.checked);
+                                if (e.target.checked) {
+                                  setFrigatePassword("");
+                                  setFrigateToken("");
+                                }
+                              }}
+                              className="size-5 shrink-0 accent-red-600"
+                            />
+                            Hapus login tersimpan saat perubahan disimpan
+                          </label>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleTestFrigate()}
+                        disabled={frigateTesting}
+                        className={secondaryButtonCls}
+                      >
+                        {frigateTesting && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                        Tes Frigate
+                      </button>
+                      {frigateTestResult && (
+                        <ResultNote ok={frigateTestResult.ok}>
+                          {frigateTestResult.ok
+                            ? `Frigate ${frigateTestResult.version ?? ""} · ${frigateTestResult.cameras.length} kamera · ${frigateTestResult.latencyMs ?? 0} ms`
+                            : frigateTestResult.error ?? "Tes Frigate gagal."}
+                        </ResultNote>
+                      )}
+                      {frigateCameras.length > 0 && (
+                        <p className="text-sm leading-relaxed text-ink-soft">
+                          Kamera terdeteksi: <span className="font-medium text-ink">{frigateCameras.join(", ")}</span>
+                        </p>
+                      )}
+                    </>
+                  )}
+                </SettingsSection>
+              </>
+            )}
+
+            {activeTab === "perangkat" && (
+              <>
+                <SettingsSection
+                  title="Daftar entity"
+                  description={
+                    discovered.length > 0
+                      ? `${discovered.length} entity dimuat dari Home Assistant dan siap dipilih di bawah.`
+                      : "Muat daftar entity dari Home Assistant agar bisa dipilih di bawah. Entity juga bisa diketik manual."
+                  }
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => void handleDiscoverHa()}
+                      disabled={discoverLoading}
+                      className={secondaryButtonCls}
+                    >
+                      <RefreshCw className={`size-4 ${discoverLoading ? "animate-spin" : ""}`} aria-hidden />
+                      {discovered.length > 0 ? "Muat Ulang" : "Muat Daftar Entity"}
+                    </button>
+                  }
+                >
+                  {discoverError && <ResultNote ok={false}>{discoverError}</ResultNote>}
+                </SettingsSection>
+
+                {DEVICE_GROUPS.map((group) => (
+                  <Glass key={group.kind} className="sm:p-7">
+                    <DeviceListEditor
+                      collapsible
+                      kind={group.kind}
+                      title={group.title}
+                      addLabel={group.addLabel}
+                      devices={draft.devices}
+                      onChange={(devices) => setDraft({ ...draft, devices })}
+                      entities={discovered}
+                      entitiesLoading={discoverLoading}
+                      entitiesError={discoverError}
+                      frigateCameras={group.kind === "camera" ? frigateCameras : undefined}
+                    />
+                  </Glass>
+                ))}
+
+                <SettingsSection
+                  title="Sensor kartu utama"
+                  description="Entity yang mengisi kartu di Beranda. Kosongkan yang tidak Anda miliki."
+                >
+                  <div className="grid gap-6 md:grid-cols-2">
+                    {MAIN_SLOTS.map((def) => {
+                      const current = draft.slots[def.key];
+                      return (
+                        <div key={def.key} className="min-w-0 space-y-3">
+                          <EntityPicker
+                            id={`cfg-slot-${def.key}`}
+                            label={def.label}
+                            entities={discovered}
+                            domainFilter={def.domains}
+                            value={current?.entityId ?? ""}
+                            loading={discoverLoading}
+                            error={discoverError}
+                            placeholder={def.placeholder}
+                            onChange={(entityId) => updateSlot(def.key, entityId)}
+                          />
+                          {def.key === "humidity" && current?.entityId && (
+                            <input
+                              type="text"
+                              aria-label="Label kelembapan"
+                              value={current.label ?? ""}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  slots: { ...draft.slots, humidity: { ...current, label: e.target.value } },
+                                })
+                              }
+                              placeholder="Label, mis. RH · Kamar Utama"
+                              className={inputCls}
+                            />
+                          )}
+                          {def.key === "person" && current?.entityId && (
+                            <input
+                              type="text"
+                              aria-label="Area deteksi orang"
+                              value={typeof current.meta?.area === "string" ? current.meta.area : ""}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  slots: {
+                                    ...draft.slots,
+                                    person: { ...current, meta: { ...current.meta, area: e.target.value } },
+                                  },
+                                })
+                              }
+                              placeholder="Area deteksi, mis. Carport"
+                              className={inputCls}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <details className="border-t border-stone-900/15 pt-4">
+                    <summary className="cursor-pointer py-2 text-[15px] font-semibold text-ink">
+                      Sensor cadangan jadwal sholat (opsional)
+                    </summary>
+                    <div className="mt-4 grid gap-6 md:grid-cols-2">
+                      {PRAYER_SLOTS.map((slot) => (
+                        <EntityPicker
+                          key={slot.key}
+                          id={`cfg-slot-${slot.key}`}
+                          label={slot.label}
+                          entities={discovered}
+                          domainFilter={["sensor"]}
+                          value={draft.slots[slot.key]?.entityId ?? ""}
+                          loading={discoverLoading}
+                          error={discoverError}
+                          placeholder="sensor.next_prayer"
+                          onChange={(entityId) => updateSlot(slot.key, entityId)}
+                        />
+                      ))}
+                    </div>
+                  </details>
+                </SettingsSection>
+              </>
+            )}
+
+            {activeTab === "lokasi" && (
+              <>
+                <SettingsSection title="Cuaca BMKG" description="Wilayah yang dipakai untuk prakiraan cuaca dan peringatan hujan.">
+                  <Field
+                    id="cfg-bmkg"
+                    label="Kode wilayah (adm4)"
+                    hint={draft.location.bmkgLabel ? `Wilayah tersimpan: ${draft.location.bmkgLabel}` : undefined}
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <input
+                        id="cfg-bmkg"
+                        type="text"
+                        value={draft.location.bmkgAdm4}
+                        onChange={(e) =>
+                          setDraft({ ...draft, location: { ...draft.location, bmkgAdm4: e.target.value } })
+                        }
+                        placeholder="32.16.01.2001"
+                        className={`${inputCls} tabular-nums sm:flex-1`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleCheckBmkg()}
+                        disabled={bmkgLoading}
+                        className={secondaryButtonCls}
+                      >
+                        {bmkgLoading && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                        Cek Wilayah
+                      </button>
+                    </div>
+                  </Field>
+                  {bmkgResult && (
+                    <ResultNote ok={bmkgResult.ok}>
+                      {bmkgResult.ok
+                        ? `Wilayah valid: ${[bmkgResult.desa, bmkgResult.kecamatan, bmkgResult.kotkab, bmkgResult.provinsi]
+                            .filter(Boolean)
+                            .join(", ")}`
+                        : bmkgResult.error}
+                    </ResultNote>
+                  )}
+                  <Field id="cfg-rain-area" label="Nama area pada peringatan hujan">
                     <input
                       id="cfg-rain-area"
                       type="text"
                       value={draft.location.rainAlertArea}
                       onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          location: { ...draft.location, rainAlertArea: e.target.value },
-                        })
+                        setDraft({ ...draft, location: { ...draft.location, rainAlertArea: e.target.value } })
                       }
                       className={inputCls}
                     />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-tz" className="block text-xs font-semibold text-ink-soft">
-                      Zona waktu
-                    </label>
+                  </Field>
+                </SettingsSection>
+
+                <SettingsSection title="Jadwal sholat dan waktu" description="Jadwal diambil dari Kemenag melalui MyQuran.">
+                  <Field
+                    id="cfg-prayer-search"
+                    label="Kota atau kabupaten"
+                    hint={
+                      <>
+                        Kota aktif:{" "}
+                        <strong className="font-semibold text-ink">
+                          {draft.location.prayerCityLabel || draft.location.prayerCityId} ({draft.location.prayerCityId})
+                        </strong>
+                      </>
+                    }
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <input
+                        id="cfg-prayer-search"
+                        type="text"
+                        value={prayerQuery}
+                        onChange={(e) => setPrayerQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleSearchPrayer();
+                          }
+                        }}
+                        placeholder="Ketik nama kota"
+                        className={`${inputCls} sm:flex-1`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleSearchPrayer()}
+                        disabled={prayerLoading}
+                        className={secondaryButtonCls}
+                      >
+                        {prayerLoading ? (
+                          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                        ) : (
+                          <Search className="size-4" aria-hidden />
+                        )}
+                        Cari Kota
+                      </button>
+                    </div>
+                  </Field>
+                  {prayerError && <ResultNote ok={false}>{prayerError}</ResultNote>}
+                  {prayerResults.length > 0 && (
+                    <ul className="max-h-60 divide-y divide-stone-900/10 overflow-y-auto rounded-xl border border-stone-900/20">
+                      {prayerResults.map((city) => (
+                        <li key={city.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDraft({
+                                ...draft,
+                                location: {
+                                  ...draft.location,
+                                  prayerCityId: city.id,
+                                  prayerCityLabel: city.lokasi,
+                                },
+                              });
+                              setPrayerResults([]);
+                            }}
+                            className="flex h-12 w-full items-center justify-between px-4 text-left text-[15px] text-ink hover:bg-track"
+                          >
+                            <span className="truncate">{city.lokasi}</span>
+                            <span className="ml-3 text-sm tabular-nums text-ink-muted">{city.id}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <Field id="cfg-tz" label="Zona waktu">
                     <select
                       id="cfg-tz"
                       value={draft.location.timezone}
                       onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          location: { ...draft.location, timezone: e.target.value },
-                        })
+                        setDraft({ ...draft, location: { ...draft.location, timezone: e.target.value } })
                       }
                       className={inputCls}
                     >
@@ -1679,252 +1527,277 @@ export function PengaturanPage() {
                       <option value="Asia/Makassar">WITA (Asia/Makassar)</option>
                       <option value="Asia/Jayapura">WIT (Asia/Jayapura)</option>
                     </select>
-                  </div>
-                </div>
-              </section>
+                  </Field>
+                </SettingsSection>
 
-              <section className="space-y-3 border-t border-stone-900/10 pt-5">
-                <h3 className="text-base font-semibold text-ink">Energi & Tarif Listrik</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-va" className="block text-xs font-semibold text-ink-soft">
-                      Kapasitas daya (VA)
-                    </label>
-                    <input
-                      id="cfg-va"
-                      type="number"
-                      min={1}
-                      step={1}
-                      value={draft.energy.capacityVa}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          energy: { ...draft.energy, capacityVa: Number(e.target.value) || 0 },
-                        })
-                      }
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-tariff" className="block text-xs font-semibold text-ink-soft">
-                      Tarif PLN (Rp / kWh)
-                    </label>
-                    <input
-                      id="cfg-tariff"
-                      type="number"
-                      min={1}
-                      step={0.1}
-                      value={draft.energy.tariffPerKwh}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          energy: { ...draft.energy, tariffPerKwh: Number(e.target.value) || 0 },
-                        })
-                      }
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-              </section>
-            </div>
-          )}
-
-          {activeTab === "modul" && (
-            <div id="panel-modul" role="tabpanel" aria-labelledby="tab-modul" className="space-y-6">
-              <section className="space-y-4">
-                <h3 className="text-base font-semibold text-ink">Branding Dashboard</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-app-name" className="block text-xs font-semibold text-ink-soft">
-                      Nama rumah / dashboard
-                    </label>
-                    <input
-                      id="cfg-app-name"
-                      type="text"
-                      value={draft.branding.appName}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          branding: { ...draft.branding, appName: e.target.value },
-                        })
-                      }
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label htmlFor="cfg-app-sub" className="block text-xs font-semibold text-ink-soft">
-                      Subjudul (opsional)
-                    </label>
-                    <input
-                      id="cfg-app-sub"
-                      type="text"
-                      value={draft.branding.subtitle ?? ""}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          branding: { ...draft.branding, subtitle: e.target.value },
-                        })
-                      }
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-              </section>
-
-              <section className="space-y-3 border-t border-stone-900/10 pt-5">
-                <h3 className="text-base font-semibold text-ink">Visibilitas Modul</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {MODULE_ITEMS.map((item) => (
-                    <label
-                      key={item.key}
-                      className="flex min-h-[60px] cursor-pointer items-start gap-3 rounded-2xl border border-stone-900/12 bg-chip-soft p-3.5 transition hover:bg-track"
-                    >
+                <SettingsSection title="Listrik" description="Dipakai untuk menghitung persentase beban dan estimasi biaya.">
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <Field id="cfg-va" label="Kapasitas daya (VA)">
                       <input
-                        type="checkbox"
-                        checked={draft.modules[item.key]}
+                        id="cfg-va"
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={draft.energy.capacityVa}
                         onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            modules: { ...draft.modules, [item.key]: e.target.checked },
-                          })
+                          setDraft({ ...draft, energy: { ...draft.energy, capacityVa: Number(e.target.value) || 0 } })
                         }
-                        className="mt-1 size-4 shrink-0 accent-amber-600"
+                        className={inputCls}
                       />
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-ink">{item.label}</span>
-                        <span className="block text-xs text-ink-muted">{item.desc}</span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </section>
-            </div>
-          )}
-
-          {activeTab === "backup" && (
-            <div id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" className="space-y-6">
-              <section className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-3 rounded-2xl border border-stone-900/10 bg-chip-soft p-4">
-                  <h3 className="text-base font-semibold text-ink">Ekspor Backup JSON</h3>
-                  <p className="text-xs text-ink-muted">
-                    Mengunduh seluruh konfigurasi rumah, perangkat, slot entity, lokasi, dan modul tanpa token rahasia.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void handleExportBackup()}
-                    disabled={exporting}
-                    className="inline-flex h-11 items-center gap-2 rounded-2xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
-                  >
-                    {exporting ? (
-                      <LoaderCircle className="size-4 animate-spin" aria-hidden />
-                    ) : (
-                      <Download className="size-4" aria-hidden />
-                    )}
-                    Unduh Backup JSON
-                  </button>
-                </div>
-
-                <div className="space-y-3 rounded-2xl border border-stone-900/10 bg-chip-soft p-4">
-                  <h3 className="text-base font-semibold text-ink">Impor Backup JSON</h3>
-                  <p className="text-xs text-ink-muted">
-                    Memulihkan konfigurasi dari file backup. Token terenkripsi yang sudah tersimpan tidak akan tertimpa.
-                  </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={(e) => void handleSelectBackupFile(e)}
-                    className="sr-only"
-                    id="cfg-backup-file"
-                  />
-                  <label
-                    htmlFor="cfg-backup-file"
-                    className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink hover:bg-track"
-                  >
-                    <Upload className="size-4" aria-hidden />
-                    Pilih File JSON
-                  </label>
-                </div>
-              </section>
-
-              {importError && (
-                <p role="alert" className="rounded-2xl border border-red-600/25 bg-red-50/90 px-4 py-3 text-sm text-red-700">
-                  {importError}
-                </p>
-              )}
-
-              {importPreview && (
-                <div className="space-y-3 rounded-2xl border border-amber-600/35 bg-amber-50/80 p-4">
-                  <h4 className="text-sm font-semibold text-ink">Pratinjau Backup Valid (Skema v{importPreview.schemaVersion})</h4>
-                  <ul className="grid gap-1 text-xs text-ink-soft sm:grid-cols-2">
-                    <li>Nama rumah: <strong className="text-ink">{importPreview.branding.appName}</strong></li>
-                    <li>Jumlah perangkat: <strong className="text-ink">{importPreview.devices.length}</strong></li>
-                    <li>Jumlah slot entity: <strong className="text-ink">{Object.keys(importPreview.slots).length}</strong></li>
-                    <li>Wilayah BMKG: <strong className="font-mono text-ink">{importPreview.location.bmkgAdm4}</strong></li>
-                  </ul>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleConfirmImport()}
-                      disabled={importing}
-                      className="inline-flex h-11 items-center gap-2 rounded-2xl bg-amber-600 px-4 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
-                    >
-                      {importing && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
-                      Konfirmasi Pulihkan
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setImportPreview(null)}
-                      disabled={importing}
-                      className="inline-flex h-11 items-center rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink-soft hover:bg-track"
-                    >
-                      Batal
-                    </button>
+                    </Field>
+                    <Field id="cfg-tariff" label="Tarif PLN (Rp per kWh)">
+                      <input
+                        id="cfg-tariff"
+                        type="number"
+                        min={1}
+                        step={0.1}
+                        value={draft.energy.tariffPerKwh}
+                        onChange={(e) =>
+                          setDraft({ ...draft, energy: { ...draft.energy, tariffPerKwh: Number(e.target.value) || 0 } })
+                        }
+                        className={inputCls}
+                      />
+                    </Field>
                   </div>
-                </div>
-              )}
+                </SettingsSection>
+              </>
+            )}
 
-              <PasswordChangeCard envPasswordOverride={envPasswordOverride} />
+            {activeTab === "modul" && (
+              <>
+                <SettingsSection title="Identitas dashboard" description="Nama yang tampil di header dan judul halaman.">
+                  <div className="grid gap-6 sm:grid-cols-2">
+                    <Field id="cfg-app-name" label="Nama rumah">
+                      <input
+                        id="cfg-app-name"
+                        type="text"
+                        value={draft.branding.appName}
+                        onChange={(e) =>
+                          setDraft({ ...draft, branding: { ...draft.branding, appName: e.target.value } })
+                        }
+                        className={inputCls}
+                      />
+                    </Field>
+                    <Field id="cfg-app-sub" label="Subjudul (opsional)">
+                      <input
+                        id="cfg-app-sub"
+                        type="text"
+                        value={draft.branding.subtitle ?? ""}
+                        onChange={(e) =>
+                          setDraft({ ...draft, branding: { ...draft.branding, subtitle: e.target.value } })
+                        }
+                        className={inputCls}
+                      />
+                    </Field>
+                  </div>
+                </SettingsSection>
 
-              <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-900/10 bg-chip-soft p-4">
-                <div>
-                  <h3 className="text-sm font-semibold text-ink">Setup Wizard Awal</h3>
-                  <p className="text-xs text-ink-muted">
-                    Buka kembali panduan 3 langkah untuk meninjau koneksi dan pemetaan perangkat.
-                  </p>
-                </div>
-                <Link
-                  href="/setup"
-                  className="inline-flex h-11 items-center rounded-2xl border border-stone-900/15 bg-chip px-4 text-sm font-semibold text-ink hover:bg-track"
-                >
-                  Jalankan Ulang Setup Wizard
-                </Link>
-              </section>
-
-              <section className="space-y-3 border-t border-stone-900/10 pt-5">
-                <h3 className="text-base font-semibold text-ink">Riwayat Perubahan (20 Terakhir)</h3>
-                {auditLogs.length === 0 ? (
-                  <p className="text-sm text-ink-muted">Belum ada catatan perubahan konfigurasi.</p>
-                ) : (
-                  <ul className="divide-y divide-stone-900/10 rounded-2xl border border-stone-900/10 bg-chip-soft">
-                    {auditLogs.slice(0, 20).map((entry) => (
-                      <li key={entry.id} className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-ink">{entry.action}</p>
-                          <p className="break-words text-xs text-ink-muted">{entry.summary}</p>
-                        </div>
-                        <div className="shrink-0 text-xs text-ink-muted sm:text-right">
-                          <p className="tabular-nums">{formatAuditTime(entry.createdAt)}</p>
-                          <p className="font-mono text-[11px]">{entry.clientIp}</p>
-                        </div>
-                      </li>
+                <SettingsSection title="Modul yang ditampilkan" description="Matikan modul yang tidak dipakai agar dashboard lebih ringkas.">
+                  <div className="divide-y divide-stone-900/15 border-y border-stone-900/15">
+                    {MODULE_ITEMS.map((item) => (
+                      <label
+                        key={item.key}
+                        className="flex cursor-pointer items-center justify-between gap-6 py-4"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-[15px] font-semibold text-ink">{item.label}</span>
+                          <span className="mt-0.5 block text-sm leading-relaxed text-ink-muted">{item.desc}</span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={draft.modules[item.key]}
+                          onChange={(e) =>
+                            setDraft({ ...draft, modules: { ...draft.modules, [item.key]: e.target.checked } })
+                          }
+                          className="size-5 shrink-0 accent-amber-600"
+                        />
+                      </label>
                     ))}
-                  </ul>
-                )}
-              </section>
+                  </div>
+                </SettingsSection>
+              </>
+            )}
+
+            {activeTab === "backup" && (
+              <>
+                <SettingsSection
+                  title="Unduh backup"
+                  description="Menyimpan konfigurasi rumah, perangkat, lokasi, dan modul ke file JSON. Token rahasia tidak ikut disimpan."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => void handleExportBackup()}
+                      disabled={exporting}
+                      className={secondaryButtonCls}
+                    >
+                      {exporting ? (
+                        <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                      ) : (
+                        <Download className="size-4" aria-hidden />
+                      )}
+                      Unduh Backup JSON
+                    </button>
+                  }
+                />
+
+                <SettingsSection
+                  title="Pulihkan backup"
+                  description="Memuat konfigurasi dari file JSON. Token yang sudah tersimpan tidak akan tertimpa."
+                  action={
+                    <>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="application/json,.json"
+                        onChange={(e) => void handleSelectBackupFile(e)}
+                        className="peer sr-only"
+                        id="cfg-backup-file"
+                      />
+                      <label
+                        htmlFor="cfg-backup-file"
+                        className={`${secondaryButtonCls} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-amber-600`}
+                      >
+                        <Upload className="size-4" aria-hidden />
+                        Pilih File
+                      </label>
+                    </>
+                  }
+                >
+                  {(importError || importPreview) && (
+                    <>
+                      {importError && <ResultNote ok={false}>{importError}</ResultNote>}
+                      {importPreview && (
+                        <div className="border-t border-stone-900/15 pt-6">
+                          <h3 className="text-base font-semibold text-ink">
+                            Isi backup (skema v{importPreview.schemaVersion})
+                          </h3>
+                          <dl className="mt-4 grid gap-4 text-[15px] sm:grid-cols-2">
+                            {[
+                              ["Nama rumah", importPreview.branding.appName],
+                              ["Jumlah perangkat", importPreview.devices.length],
+                              ["Jumlah sensor kartu", Object.keys(importPreview.slots).length],
+                              ["Wilayah BMKG", importPreview.location.bmkgAdm4],
+                            ].map(([term, value]) => (
+                              <div key={term}>
+                                <dt className="text-sm text-ink-muted">{term}</dt>
+                                <dd className="font-semibold text-ink">{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          <div className="mt-6 flex flex-wrap gap-3">
+                            <button
+                              type="button"
+                              onClick={() => void handleConfirmImport()}
+                              disabled={importing}
+                              className={primaryButtonCls}
+                            >
+                              {importing && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                              Pulihkan Backup Ini
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setImportPreview(null)}
+                              disabled={importing}
+                              className={secondaryButtonCls}
+                            >
+                              Batal
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </SettingsSection>
+
+                <PasswordChangeCard envPasswordOverride={envPasswordOverride} />
+
+                <SettingsSection
+                  title="Setup Wizard"
+                  description="Buka kembali panduan awal untuk meninjau koneksi dan pemetaan perangkat."
+                  action={
+                    <Link href="/setup" className={secondaryButtonCls}>
+                      Jalankan Ulang Setup Wizard
+                    </Link>
+                  }
+                />
+
+                <SettingsSection title="Riwayat perubahan" description="Menampilkan 20 perubahan terakhir.">
+                  {auditLogs.length === 0 ? (
+                    <p className="text-[15px] text-ink-soft">Belum ada perubahan yang tercatat.</p>
+                  ) : (
+                    <ul className="divide-y divide-stone-900/15 border-y border-stone-900/15">
+                      {auditLogs.slice(0, 20).map((entry) => (
+                        <li
+                          key={entry.id}
+                          className="flex flex-col gap-1 py-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[15px] font-semibold text-ink">{entry.action}</p>
+                            <p className="mt-0.5 break-words text-sm leading-relaxed text-ink-muted">{entry.summary}</p>
+                          </div>
+                          <div className="shrink-0 text-sm tabular-nums text-ink-muted sm:text-right">
+                            <p>{formatAuditTime(entry.createdAt)}</p>
+                            <p>{entry.clientIp}</p>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SettingsSection>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Menempel di bawah layar agar tombol simpan dan hasilnya terlihat dari posisi gulir mana pun. */}
+      {(banner || (unlocked && isDirty)) && (
+        <div className="sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-30 space-y-3 lg:bottom-4 fit:bottom-0">
+          {banner && (
+            <div
+              role={banner.kind === "error" ? "alert" : "status"}
+              className={`flex items-center gap-3 rounded-2xl border py-1.5 pl-5 pr-2 text-[15px] font-medium shadow-lg ${
+                banner.kind === "success"
+                  ? "border-emerald-600/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950"
+                  : "border-red-600/40 bg-red-50 text-red-700"
+              }`}
+            >
+              {banner.kind === "success" ? (
+                <CheckCircle2 className="size-5 shrink-0" aria-hidden />
+              ) : (
+                <AlertTriangle className="size-5 shrink-0" aria-hidden />
+              )}
+              <span className="min-w-0 flex-1 py-2">{banner.text}</span>
+              <button
+                type="button"
+                onClick={() => setBanner(null)}
+                aria-label="Tutup pesan"
+                className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-track"
+              >
+                <X className="size-5" aria-hidden />
+              </button>
             </div>
           )}
-        </Glass>
+          {unlocked && isDirty && (
+            <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3 sm:pl-5">
+              <p className="text-[15px] font-medium text-ink max-sm:px-1">Ada perubahan yang belum disimpan</p>
+              <div className="flex gap-3 max-sm:w-full max-sm:*:flex-1">
+                <button type="button" onClick={handleDiscard} disabled={saving} className={secondaryButtonCls}>
+                  Batalkan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSave()}
+                  disabled={saving}
+                  className={primaryButtonCls}
+                >
+                  {saving && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
+                  {saving ? "Menyimpan..." : "Simpan Perubahan"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       <PasswordUnlockDialog

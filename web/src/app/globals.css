@@ -218,6 +218,34 @@ html.dark .on-photo {
     0 0 2px rgba(10, 12, 20, 0.85);
 }
 
+/*
+ * Pengaturan dan CCTV penuh teks dan kontrol: panelnya pekat (tanpa blur) supaya foto latar tidak bersaing
+ * dengan tulisan, dan teks sekunder dinaikkan kontrasnya. Berlaku hanya di dalam .solid-panels.
+ */
+.solid-panels {
+  --glass-bg: #fbf8f2;
+  --glass-border: rgba(31, 36, 51, 0.12);
+  --ink-muted: #55524c;
+  --chip: #ffffff;
+  --chip-soft: #f5f0e7;
+  --color-amber-600: #866630;
+  --color-amber-700: #6f5428;
+}
+html.dark .solid-panels {
+  --glass-bg: #171c2b;
+  --glass-border: rgba(244, 238, 228, 0.14);
+  --ink-muted: #b8b0a5;
+  --chip: #0f1320;
+  --chip-soft: #1d2333;
+  --color-white: #171c2b;
+  --color-amber-600: #c9a25f;
+  --color-amber-700: #e6c98c;
+}
+.solid-panels .glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* App bar HP/tablet: kaca buram saat konten bergulir di bawahnya. */
 @media (max-width: 1023.98px) {
   /* Kapsul header melayang: transparan di puncak halaman, kaca setelah digulir. */

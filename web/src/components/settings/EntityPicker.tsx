@@ -145,7 +145,7 @@ export function EntityPicker({
   return (
     <div ref={rootRef} className="relative min-w-0">
       {label && (
-        <label htmlFor={inputId} className="mb-1.5 block text-xs font-semibold text-ink-soft">
+        <label htmlFor={inputId} className="mb-2 block text-sm font-semibold text-ink">
           {label}
         </label>
       )}
@@ -182,7 +182,7 @@ export function EntityPicker({
             onChange(next.trim());
           }}
           onKeyDown={handleKeyDown}
-          className="h-11 w-full rounded-2xl border border-stone-900/15 bg-chip pl-10 pr-20 font-mono text-[13px] text-ink outline-none transition placeholder:font-sans placeholder:text-ink-muted focus:border-amber-600 focus:ring-2 focus:ring-amber-500/30 disabled:opacity-60"
+          className="h-12 w-full rounded-xl border border-stone-900/25 bg-chip pl-10 pr-20 font-mono text-sm text-ink outline-none transition placeholder:font-sans placeholder:text-ink-muted focus:border-amber-600 focus:ring-2 focus:ring-amber-500/30 disabled:opacity-60"
         />
         <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center">
           {allowEmpty && value && !disabled && (
@@ -226,7 +226,7 @@ export function EntityPicker({
       </div>
 
       {selectedEntity && !open && (
-        <p className="mt-1 truncate text-xs text-ink-muted">
+        <p className="mt-2 truncate text-sm text-ink-muted">
           {selectedEntity.friendly_name} · status:{" "}
           <span className="font-medium text-ink-soft">{selectedEntity.state}</span>
         </p>
@@ -246,7 +246,7 @@ export function EntityPicker({
           )}
 
           {!loading && error && (
-            <li className="rounded-xl bg-red-50/90 px-3 py-2.5 text-xs text-red-700">
+            <li className="rounded-xl bg-red-50/90 px-3 py-2.5 text-sm text-red-700">
               {error} Anda tetap bisa mengetik entity_id secara manual.
             </li>
           )}
@@ -280,10 +280,10 @@ export function EntityPicker({
                 >
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink">{item.friendly_name}</p>
-                    <p className="truncate font-mono text-[11px] text-ink-muted">{item.entity_id}</p>
+                    <p className="truncate font-mono text-[13px] text-ink-muted">{item.entity_id}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="max-w-20 truncate rounded-lg bg-track px-2 py-0.5 text-[11px] font-medium text-ink-soft">
+                    <span className="max-w-20 truncate rounded-lg bg-track px-2 py-0.5 text-[13px] font-medium text-ink-soft">
                       {item.state}
                     </span>
                     {isSelected && <Check className="size-4 text-amber-700" aria-hidden />}
