@@ -8,18 +8,23 @@ import {
   CloudRain,
   Lightbulb,
   LogOut,
-  RefreshCw,
+  PersonStanding,
   ScanEye,
   Settings,
+  Siren,
   User,
-  Wifi,
+  WifiOff,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
+import { useHassContext } from "@/hooks/HassProvider";
+import { useWeather } from "@/hooks/useWeather";
 import { mapReview, REVIEW_CHANGED, type ReviewItem } from "@/lib/cctv/review";
 import { camerasFromDevices } from "@/lib/cctv/cameras";
 import type { DeviceItem } from "@/lib/config-schema";
+import { useNow } from "@/lib/format";
+import { deriveNotices, formatAgo, type Notice, type NoticeKind } from "@/lib/notices";
 
 /** Tutup menu saat klik di luar atau tekan Escape (fokus kembali ke tombol pemicu). */
 function useDismiss(open: boolean, close: () => void) {
@@ -64,7 +69,18 @@ const triggerClass =
 
 /* ------------------------------ Notifikasi ------------------------------ */
 
-type Notice = { id: string; icon: LucideIcon; tone: string; title: string; body: string; minutesAgo: number; href?: string };
+const NOTICE_STYLE: Record<NoticeKind | "cctv", { icon: LucideIcon; tone: string }> = {
+  error: { icon: CircleAlert, tone: "text-red-700 bg-red-500/15" },
+  alarm: { icon: Siren, tone: "text-red-700 bg-red-500/15" },
+  cctv: { icon: ScanEye, tone: "text-red-700 bg-red-500/15" },
+  network: { icon: WifiOff, tone: "text-red-700 bg-red-500/15" },
+  person: { icon: PersonStanding, tone: "text-sky-700 bg-sky-500/15" },
+  rain: { icon: CloudRain, tone: "text-sky-700 bg-sky-500/15" },
+  light: { icon: Lightbulb, tone: "text-amber-700 bg-amber-500/20" },
+  power: { icon: Zap, tone: "text-amber-700 bg-amber-500/20" },
+};
+
+type MenuNotice = Omit<Notice, "kind"> & { kind: NoticeKind | "cctv" };
 
 const CCTV_REFRESH_MS = 60_000;
 
@@ -75,8 +91,8 @@ async function getJson(url: string): Promise<unknown> {
 }
 
 /** Peringatan Frigate yang belum dilihat; kosong bila permintaan gagal. */
-function useCctvAlerts(enabled: boolean, devices: DeviceItem[] | undefined): Notice[] {
-  const [notices, setNotices] = useState<Notice[]>([]);
+function useCctvAlerts(enabled: boolean, devices: DeviceItem[] | undefined): MenuNotice[] {
+  const [notices, setNotices] = useState<MenuNotice[]>([]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -94,15 +110,13 @@ function useCctvAlerts(enabled: boolean, devices: DeviceItem[] | undefined): Not
       // Respons lama tidak boleh menimpa yang lebih baru.
       if (!alive || request !== latest) return;
       const cameras = camerasFromDevices(devices ?? []);
-      const now = Date.now();
       setNotices(
         items.map((item) => ({
           id: `cctv-${item.id}`,
-          icon: ScanEye,
-          tone: "text-red-700 bg-red-500/15",
+          kind: "cctv" as const,
           title: `Peringatan di ${cameras.find((c) => c.frigate === item.camera)?.label ?? item.camera}`,
           body: item.labels.join(", ") || "Gerakan",
-          minutesAgo: Math.max(0, Math.round((now - item.start * 1000) / 60_000)),
+          at: item.start * 1000,
           href: "/cctv?tab=review",
         })),
       );
@@ -122,40 +136,64 @@ function useCctvAlerts(enabled: boolean, devices: DeviceItem[] | undefined): Not
   return enabled ? notices : [];
 }
 
-// Data contoh sampai notifikasi Home Assistant (persistent_notification / automasi) disambungkan.
-const DEMO_NOTICES: Notice[] = [
-  { id: "motion", icon: ScanEye, tone: "text-sky-700 bg-sky-500/15", title: "Gerakan terdeteksi di Carport", body: "Manusia terdeteksi · keyakinan 92%", minutesAgo: 22 },
-  { id: "rain", icon: CloudRain, tone: "text-sky-700 bg-sky-500/15", title: "Waspada hujan sore ini", body: "Cek jemuran dan barang di teras", minutesAgo: 64 },
-  { id: "lamp", icon: Lightbulb, tone: "text-amber-700 bg-amber-500/20", title: "Lampu Teras menyala 6 jam", body: "Menyala sejak 18:00, belum dimatikan", minutesAgo: 180 },
-  { id: "power", icon: Zap, tone: "text-amber-700 bg-amber-500/20", title: "Pemakaian listrik tinggi", body: "Mencapai 1.840 W, di atas rata-rata", minutesAgo: 300 },
-  { id: "wifi", icon: Wifi, tone: "text-emerald-700 bg-emerald-500/15", title: "Perangkat baru di Wi-Fi", body: "9 perangkat terhubung ke MikroTik", minutesAgo: 720 },
-  { id: "update", icon: RefreshCw, tone: "text-ink-soft bg-track", title: "Home Assistant diperbarui", body: "Versi 2026.12 terpasang", minutesAgo: 1500 },
-];
+/** Gangguan koneksi beserta waktu mulainya, supaya gangguan berikutnya dihitung sebagai notifikasi baru. */
+function useErrorNotice(message: string | null): MenuNotice | null {
+  const [since, setSince] = useState<number | null>(null);
+  const failing = message !== null;
+  useEffect(() => {
+    const t = setTimeout(() => setSince(failing ? Date.now() : null), 0);
+    return () => clearTimeout(t);
+  }, [failing]);
+  if (!message || since === null) return null;
+  return { id: `ha-error-${since}`, kind: "error", title: "Koneksi terganggu", body: message, at: since, href: "/pengaturan" };
+}
 
-function ago(min: number): string {
-  if (min < 60) return `${min} mnt lalu`;
-  if (min < 1440) return `${Math.round(min / 60)} jam lalu`;
-  return "Kemarin";
+const READ_KEY = "lereve-notices-read";
+const READ_LIMIT = 200;
+
+/** Notifikasi yang sudah dibaca, diingat per browser. */
+function useReadNotices() {
+  const [read, setRead] = useState<ReadonlySet<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(READ_KEY) ?? "[]");
+      return new Set(Array.isArray(saved) ? saved.filter((id) => typeof id === "string") : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const markRead = (ids: string[]) => {
+    const next = [...new Set([...read, ...ids])].slice(-READ_LIMIT);
+    setRead(new Set(next));
+    try {
+      localStorage.setItem(READ_KEY, JSON.stringify(next));
+    } catch {
+      // Penyimpanan browser diblokir: status dibaca hanya berlaku sampai halaman dimuat ulang.
+    }
+  };
+  return { read, markRead };
 }
 
 export function NotificationMenu({ haError }: { haError: string | null }) {
   const [open, setOpen] = useState(false);
-  const [read, setRead] = useState<Set<string>>(() => new Set(["wifi", "update"]));
+  const { read, markRead } = useReadNotices();
   const { rootRef, buttonRef } = useDismiss(open, () => setOpen(false));
   const panelId = useId();
   const { config } = useConfig();
-  const alerts = useCctvAlerts(
-    Boolean(config?.frigateConfigured && config.modules.frigateEvents),
-    config?.devices,
-  );
+  const { states } = useHassContext();
+  const { data: weather } = useWeather();
+  const now = useNow(30_000)?.getTime() ?? null;
+  const errorNotice = useErrorNotice(haError);
+  const cctvEnabled = Boolean(config?.frigateConfigured && config.modules.frigateEvents);
+  const alerts = useCctvAlerts(cctvEnabled, config?.devices);
 
-  const notices: Notice[] = [
-    ...(haError
-      ? [{ id: "ha-error", icon: CircleAlert, tone: "text-red-700 bg-red-500/15", title: "Koneksi Home Assistant", body: haError, minutesAgo: 0 }]
-      : []),
-    ...alerts,
-    ...DEMO_NOTICES,
-  ];
+  const home =
+    config && now !== null ? deriveNotices({ config, states, rainAlert: weather?.rainAlert ?? null, now }) : [];
+  // Alarm dan gangguan koneksi selalu di atas, lalu yang tanpa waktu mulai, sisanya dari yang terbaru.
+  const urgent = (n: MenuNotice) => Number(n.kind === "alarm" || n.kind === "error");
+  const notices: MenuNotice[] = [...(errorNotice ? [errorNotice] : []), ...home, ...alerts].sort(
+    (x, y) => urgent(y) - urgent(x) || (y.at ?? Infinity) - (x.at ?? Infinity) || 0,
+  );
   const unread = notices.filter((n) => !read.has(n.id)).length;
 
   return (
@@ -171,7 +209,7 @@ export function NotificationMenu({ haError }: { haError: string | null }) {
       >
         <Bell className="size-[18px] lg:size-5" aria-hidden />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-[var(--chip)]">
+          <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-[18px] text-on-media ring-2 ring-[var(--chip)]">
             {unread}
           </span>
         )}
@@ -182,60 +220,75 @@ export function NotificationMenu({ haError }: { haError: string | null }) {
           <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
             <div>
               <h2 className="text-[15px] font-semibold text-ink">Notifikasi</h2>
-              <p className="text-[11px] text-ink-muted">{alerts.length ? "Peringatan CCTV dan data contoh" : "Data contoh"}</p>
+              {notices.length > 0 && (
+                <p className="text-xs text-ink-muted">{unread ? `${unread} belum dibaca` : "Semua sudah dibaca"}</p>
+              )}
             </div>
-            <button
-              type="button"
-              disabled={unread === 0}
-              onClick={() => setRead(new Set(notices.map((n) => n.id)))}
-              className="rounded-full px-3 py-1.5 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/15 disabled:text-ink-muted disabled:hover:bg-transparent dark:text-amber-500"
-            >
-              Tandai semua dibaca
-            </button>
+            {unread > 0 && (
+              <button
+                type="button"
+                onClick={() => markRead(notices.map((n) => n.id))}
+                className="min-h-11 rounded-full px-3 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-500"
+              >
+                Tandai semua dibaca
+              </button>
+            )}
           </header>
-          <ul className="max-h-[min(24rem,60dvh)] overflow-y-auto px-2 pb-2">
-            {notices.map((n) => {
-              const isUnread = !read.has(n.id);
-              const Icon = n.icon;
-              const rowClass = `flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-track ${isUnread ? "bg-amber-500/[0.07]" : ""}`;
-              const markRead = () => setRead((r) => new Set(r).add(n.id));
-              const content = (
+          {notices.length === 0 ? (
+            <div className="px-5 pb-5 text-sm leading-relaxed text-ink-muted">
+              {config?.haConfigured ? (
+                <p>Tidak ada yang perlu diperhatikan saat ini.</p>
+              ) : (
                 <>
-                  <span className={`grid size-9 shrink-0 place-items-center rounded-full ${n.tone}`}>
-                    <Icon className="size-[18px]" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm leading-tight text-ink ${isUnread ? "font-semibold" : "font-medium"}`}>
-                      {n.title}
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs text-ink-muted">{n.body}</span>
-                    <span className="mt-0.5 block text-[11px] text-ink-muted">{n.minutesAgo ? ago(n.minutesAgo) : "Baru saja"}</span>
-                  </span>
-                  {isUnread && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-600" aria-label="Belum dibaca" />}
+                  <p>Belum ada notifikasi. Hubungkan Home Assistant untuk memantau lampu, listrik, alarm, dan jaringan.</p>
+                  <Link
+                    href="/pengaturan"
+                    onClick={() => setOpen(false)}
+                    className="mt-2 inline-flex min-h-11 items-center font-semibold text-amber-700 underline underline-offset-4"
+                  >
+                    Buka Pengaturan
+                  </Link>
                 </>
-              );
-              return (
-                <li key={n.id}>
-                  {n.href ? (
+              )}
+            </div>
+          ) : (
+            <ul className="max-h-[min(24rem,60dvh)] space-y-1 overflow-y-auto px-2 pb-2">
+              {notices.map((n) => {
+                const isUnread = !read.has(n.id);
+                const { icon: Icon, tone } = NOTICE_STYLE[n.kind];
+                return (
+                  <li key={n.id}>
                     <Link
                       href={n.href}
                       onClick={() => {
-                        markRead();
+                        markRead([n.id]);
                         setOpen(false);
                       }}
-                      className={rowClass}
+                      className={`flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-track ${isUnread ? "bg-amber-500/[0.07]" : ""}`}
                     >
-                      {content}
+                      <span className={`grid size-9 shrink-0 place-items-center rounded-full ${tone}`}>
+                        <Icon className="size-[18px]" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-sm leading-snug text-ink ${isUnread ? "font-semibold" : "font-medium"}`}>
+                          {n.title}
+                        </span>
+                        <span className="mt-0.5 block text-[13px] leading-snug text-ink-muted">{n.body}</span>
+                        {n.at !== null && now !== null && (
+                          <span className="mt-0.5 block text-xs text-ink-muted">{formatAgo(n.at, now)}</span>
+                        )}
+                      </span>
+                      {isUnread && (
+                        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-600">
+                          <span className="sr-only">Belum dibaca</span>
+                        </span>
+                      )}
                     </Link>
-                  ) : (
-                    <button type="button" onClick={markRead} className={rowClass}>
-                      {content}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </Panel>
       )}
     </div>
