@@ -1,15 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useHassContext } from "@/hooks/HassProvider";
 import { cameraInfo, TOGGLE_KEYS, toggleEntity, type ToggleKey } from "@/lib/cctv/control";
+import type { CameraState } from "@/lib/cctv/frigate-state";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { Glass } from "../ui";
+import { FrigateToggles, Switch } from "./FrigateToggles";
 import { sendControl } from "./sendControl";
 
 // Status HA bisa sedikit terlambat setelah perintah diterima.
 const SETTLE_MS = 1000;
+
+const POLL_MS = 5000;
 
 const LABELS: Record<ToggleKey, string> = {
   detect: "Deteksi objek",
@@ -83,14 +87,7 @@ function CameraToggles({ camera, offline }: { camera: Camera; offline: boolean }
                     </span>
                   )}
                 </span>
-                <span
-                  aria-hidden
-                  className={`flex h-7 w-12 shrink-0 rounded-full p-1 transition ${
-                    checked ? "bg-amber-500" : "bg-track-strong"
-                  } ${known ? "" : "opacity-40"}`}
-                >
-                  <span className={`size-5 rounded-full bg-white shadow transition ${checked ? "translate-x-5" : ""}`} />
-                </span>
+                <Switch checked={checked} dimmed={!known} />
               </button>
             </li>
           );
@@ -117,11 +114,11 @@ function CameraToggles({ camera, offline }: { camera: Camera; offline: boolean }
 
 function CameraDetails({ camera, config }: { camera: Camera; config: FrigateCameras | null }) {
   if (!camera.frigate || !config) {
-    return <p className="text-xs text-ink-muted">Info retensi dan objek tidak tersedia.</p>;
+    return <p className="text-sm text-ink-muted">Info retensi dan objek tidak tersedia.</p>;
   }
   const { retention, objects } = cameraInfo(config[camera.frigate]);
   return (
-    <dl className="space-y-2 text-xs">
+    <dl className="grid gap-3 border-t border-stone-900/10 pt-4 text-sm sm:grid-cols-2">
       <div>
         <dt className="font-semibold text-ink-soft">Retensi</dt>
         <dd className="text-ink-muted">{retention.join(" · ") || "Tidak diatur"}</dd>
@@ -134,10 +131,45 @@ function CameraDetails({ camera, config }: { camera: Camera; config: FrigateCame
   );
 }
 
+/** Null: belum dimuat. "failed": Frigate tidak memberi status, pakai saklar Home Assistant. */
+function useCameraStates(enabled: boolean) {
+  const [states, setStates] = useState<Record<string, CameraState> | "failed" | null>(null);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const res = await fetch("/api/cctv/cameras", { cache: "no-store", signal });
+      if (!res.ok) throw new Error();
+      const next = (await res.json()) as Record<string, CameraState>;
+      if (!signal?.aborted) setStates(next);
+    } catch {
+      // Satu kegagalan sesaat tidak mengganti saklar yang sedang tampil.
+      if (!signal?.aborted) setStates((s) => s ?? "failed");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      if (!document.hidden) await load(controller.signal);
+      if (!controller.signal.aborted) timer = setTimeout(() => void poll(), POLL_MS);
+    };
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [enabled, load]);
+
+  return { states: enabled ? states : "failed", reload: load } as const;
+}
+
 export function SettingsTab({ status }: { status: CctvStatus }) {
   const hass = useHassContext();
   const [config, setConfig] = useState<FrigateCameras | null>(null);
   const frigate = status.mode === "frigate";
+  const { states, reload } = useCameraStates(frigate);
 
   useEffect(() => {
     if (!frigate) return;
@@ -167,13 +199,23 @@ export function SettingsTab({ status }: { status: CctvStatus }) {
     );
   }
 
+  if (states === null) return <p className="py-14 text-center text-sm text-ink-muted">Memuat saklar…</p>;
+
+  const direct = (camera: Camera) => (states !== "failed" && camera.frigate ? states[camera.frigate] : undefined);
+  const usesHa = status.cameras.some((c) => !direct(c));
   const offline = hass.mode === "unconfigured" || hass.error !== null;
 
   return (
     <div className="space-y-4">
-      {offline && (
+      {usesHa && offline && (
         <p role="status" className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-ink">
           Home Assistant tidak terhubung
+        </p>
+      )}
+      {!usesHa && (
+        <p className="rounded-2xl border border-stone-900/12 bg-chip px-5 py-3 text-sm text-ink">
+          Saklar langsung mengubah Frigate dan berlaku sampai Frigate dimulai ulang. Untuk perubahan tetap, ubah file
+          konfigurasi Frigate.
         </p>
       )}
       <ul className="grid gap-5 lg:grid-cols-2">
@@ -181,7 +223,14 @@ export function SettingsTab({ status }: { status: CctvStatus }) {
           <li key={camera.id} className="grid min-w-0">
             <Glass className="space-y-3">
               <h2 className="truncate text-[17px] font-semibold text-ink">{camera.label}</h2>
-              <CameraToggles camera={camera} offline={offline} />
+              {(() => {
+                const state = direct(camera);
+                return state ? (
+                  <FrigateToggles camera={camera} state={state} onChanged={() => reload()} />
+                ) : (
+                  <CameraToggles camera={camera} offline={offline} />
+                );
+              })()}
               <CameraDetails camera={camera} config={frigate ? config : null} />
             </Glass>
           </li>

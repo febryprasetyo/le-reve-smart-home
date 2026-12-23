@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatUptime, mapStats, type SystemStats } from "@/lib/cctv/stats";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { CardTitle, Dot, Glass } from "../ui";
+import { LogsCard, RestartCard } from "./FrigateAdmin";
 
 const POLL_MS = 5000;
 const TIMEOUT_MS = 15_000;
@@ -184,6 +185,9 @@ export function SystemTab({ status }: { status: CctvStatus }) {
         <CardTitle>Penyimpanan</CardTitle>
         <Storage storage={stats.storage} />
       </Glass>
+
+      <LogsCard />
+      <RestartCard />
     </div>
   );
 }

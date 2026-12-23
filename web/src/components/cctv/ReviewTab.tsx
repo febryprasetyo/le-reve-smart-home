@@ -5,11 +5,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Download, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
+import { LABELS, labelName } from "@/lib/cctv/labels";
 import { mapReview, REVIEW_CHANGED, type ReviewItem } from "@/lib/cctv/review";
 import { wibDateTime } from "@/lib/cctv/timeline";
 import type { CctvStatus } from "@/lib/cctv/types";
 import { Glass } from "../ui";
 import { ConfirmDialog, Modal } from "./ConfirmDialog";
+import { action, chip, select } from "./styles";
 
 const SEVERITIES = [
   { id: "alert", label: "Peringatan" },
@@ -18,27 +20,10 @@ const SEVERITIES = [
 
 const DAYS = [1, 3, 7];
 
-const LABELS: Record<string, string> = {
-  person: "Orang",
-  car: "Mobil",
-  motorcycle: "Motor",
-  package: "Paket",
-};
-
 const labelText = (item: ReviewItem) =>
-  item.labels.map((l) => LABELS[l] ?? l).join(", ") || "Gerakan";
+  item.labels.map((l) => labelName(l)).join(", ") || "Gerakan";
 
 const clipUrl = (eventId: string) => `/api/cctv/events/${encodeURIComponent(eventId)}/clip.mp4`;
-
-const chip = (active: boolean) =>
-  `min-h-11 shrink-0 rounded-full px-4 text-xs font-semibold transition ${
-    active ? "bg-amber-500 text-white" : "bg-track text-ink-soft hover:bg-track-strong hover:text-ink"
-  }`;
-
-const action =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink transition hover:bg-track-strong";
-
-const select = "min-h-11 rounded-full border border-stone-900/12 bg-chip px-4 text-xs font-medium text-ink";
 
 function ClipDialog({ item, camera, onClose }: { item: ReviewItem; camera: string; onClose: () => void }) {
   const events = item.detections ?? [];

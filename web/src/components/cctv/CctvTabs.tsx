@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import type { KeyboardEvent } from "react";
+import { useEffect, type KeyboardEvent } from "react";
 
 export const TABS = [
   { key: "live", label: "Live" },
   { key: "review", label: "Review" },
+  { key: "explore", label: "Jelajah" },
   { key: "playback", label: "Playback" },
   { key: "export", label: "Ekspor" },
   { key: "settings", label: "Saklar" },
@@ -21,6 +22,11 @@ export function CctvTabs({ active, disabled }: { active: TabKey; disabled: TabKe
   const router = useRouter();
   const pathname = usePathname();
   const select = (key: TabKey) => router.replace(`${pathname}?tab=${key}`, { scroll: false });
+
+  // Di HP deretan tab lebih lebar dari layar: tab aktif selalu digulir ke tampilan.
+  useEffect(() => {
+    document.getElementById(tabId(active))?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [active]);
 
   // Bila tab terpilih nonaktif, tab aktif pertama tetap bisa dicapai dengan keyboard.
   const focusable = disabled.includes(active) ? TABS.find((t) => !disabled.includes(t.key))?.key : active;

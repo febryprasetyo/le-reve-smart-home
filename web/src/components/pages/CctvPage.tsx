@@ -5,9 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useConfig } from "@/hooks/ConfigProvider";
 import { useCctvStatus } from "@/hooks/useCctvStatus";
 import { useHassContext } from "@/hooks/HassProvider";
+import type { CctvStatus } from "@/lib/cctv/types";
 import { fmtAgo, fmtTime, useNow } from "@/lib/format";
 import { ActivityCard } from "../BottomCards";
 import { CctvTabs, panelId, tabId, TABS, type TabKey } from "../cctv/CctvTabs";
+import { ExploreTab } from "../cctv/ExploreTab";
 import { ExportTab } from "../cctv/ExportTab";
 import { LiveTab } from "../cctv/LiveTab";
 import { PlaybackTab } from "../cctv/PlaybackTab";
@@ -17,7 +19,7 @@ import { SystemTab } from "../cctv/SystemTab";
 import { PageTitle } from "../Shell";
 import { CardTitle, Dot, Glass } from "../ui";
 
-const FRIGATE_ONLY: TabKey[] = ["review", "playback", "export", "system"];
+const FRIGATE_ONLY: TabKey[] = ["review", "explore", "playback", "export", "system"];
 
 function DetectionCards() {
   const { config } = useConfig();
@@ -71,6 +73,31 @@ function DetectionCards() {
   );
 }
 
+function StatusLine({ status }: { status: CctvStatus }) {
+  const total = status.cameras.length;
+  const online = status.cameras.filter((c) => c.online).length;
+  const source =
+    status.mode === "frigate"
+      ? `Frigate ${status.version ?? ""} terhubung`
+      : status.mode === "ha"
+        ? "Lewat Home Assistant, Frigate tidak terhubung"
+        : "Frigate dan Home Assistant belum terhubung";
+  return (
+    <p role="status" className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-stone-900/12 bg-chip px-5 py-3 text-sm font-medium text-ink">
+      <span className="flex items-center gap-2">
+        <Dot ok={status.mode === "frigate"} />
+        {source}
+      </span>
+      {total > 0 && (
+        <span className="flex items-center gap-2 tabular-nums">
+          <Dot ok={online === total} />
+          {online} dari {total} kamera online
+        </span>
+      )}
+    </p>
+  );
+}
+
 function RetryPanel({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <Glass className="py-14 text-center">
@@ -97,8 +124,9 @@ export function CctvPage() {
   const disabled = status?.mode === "frigate" ? [] : FRIGATE_ONLY;
 
   return (
-    <div className="space-y-5">
-      <PageTitle title="CCTV" subtitle="Pantau kamera keamanan dan riwayat deteksi" />
+    <div className="solid-panels space-y-5">
+      <PageTitle title="CCTV" subtitle="Pantau dan kelola kamera Frigate dari satu tempat" />
+      {status && <StatusLine status={status} />}
       <CctvTabs active={active} disabled={disabled} />
 
       {TABS.map(({ key }) => (
@@ -135,6 +163,8 @@ export function CctvPage() {
             </div>
           ) : key === "review" ? (
             <ReviewTab status={status} />
+          ) : key === "explore" ? (
+            <ExploreTab status={status} />
           ) : key === "playback" ? (
             <PlaybackTab status={status} />
           ) : key === "export" ? (

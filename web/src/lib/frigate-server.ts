@@ -85,7 +85,7 @@ export function normalizeFrigateEvent(raw: Record<string, unknown>): FrigateEven
   };
 }
 
-function getValidatedFrigateTarget() {
+export function getValidatedFrigateTarget() {
   const config = getFrigateConnectionConfig();
   if (!config) return null;
   const guard = validateUpstreamUrl(config.url);

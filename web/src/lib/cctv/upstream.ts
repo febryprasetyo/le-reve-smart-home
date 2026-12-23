@@ -20,9 +20,14 @@ export function frigateFailure(err: unknown) {
 }
 
 /** Null bila pengguna admin; 503 bila kata sandi admin belum ada, 403 bila masih terkunci. */
-export function requireCctvAdmin(req: Request): NextResponse | null {
+export function requireCctvAdmin(req: Request, purpose = "menghapus"): NextResponse | null {
   if (!isAdminAuthConfigured()) return fail(503, "Kata sandi admin belum diatur");
-  return verifyAdminToken(getAdminCookieValue(req)) ? null : fail(403, "Buka kunci Pengaturan untuk menghapus");
+  return verifyAdminToken(getAdminCookieValue(req)) ? null : fail(403, `Buka kunci Pengaturan untuk ${purpose}`);
+}
+
+/** Nama Frigate dari semua kamera yang terdaftar dan aktif. */
+export function registeredCameras(): string[] {
+  return camerasFromDevices(getAdminConfig().devices).flatMap((c) => (c.frigate ? [c.frigate] : []));
 }
 
 export function isRegisteredCamera(name: unknown): boolean {

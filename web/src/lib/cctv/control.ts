@@ -3,8 +3,21 @@ import { z } from "zod";
 export const TOGGLE_KEYS = ["detect", "recordings", "snapshots", "motion"] as const;
 export type ToggleKey = (typeof TOGGLE_KEYS)[number];
 
+/** Saklar yang diterima Frigate langsung; yang di luar TOGGLE_KEYS tidak punya padanan di HA. */
+export const FRIGATE_TOGGLE_KEYS = [
+  ...TOGGLE_KEYS,
+  "enabled",
+  "audio",
+  "review_alerts",
+  "review_detections",
+  "ptz_autotracker",
+] as const;
+export type FrigateToggleKey = (typeof FRIGATE_TOGGLE_KEYS)[number];
+
+export const isHaToggle = (key: FrigateToggleKey): key is ToggleKey => (TOGGLE_KEYS as readonly string[]).includes(key);
+
 export type ControlCmd =
-  | { kind: "toggle"; camera: string; key: ToggleKey; on: boolean }
+  | { kind: "toggle"; camera: string; key: FrigateToggleKey; on: boolean }
   | { kind: "ptz"; camera: string; action: "move" | "zoom" | "preset" | "stop"; argument?: string };
 
 /** Nama preset PTZ; spasi literal agar baris baru tidak lolos. */
@@ -16,7 +29,7 @@ export function toggleEntity(haPrefix: string, key: ToggleKey): string {
 
 const camera = z.string();
 const commandSchema = z.union([
-  z.object({ kind: z.literal("toggle"), camera, key: z.enum(TOGGLE_KEYS), on: z.boolean() }),
+  z.object({ kind: z.literal("toggle"), camera, key: z.enum(FRIGATE_TOGGLE_KEYS), on: z.boolean() }),
   z.object({ kind: z.literal("ptz"), camera, action: z.literal("move"), argument: z.enum(["up", "down", "left", "right"]) }),
   z.object({ kind: z.literal("ptz"), camera, action: z.literal("zoom"), argument: z.enum(["in", "out"]) }),
   z.object({ kind: z.literal("ptz"), camera, action: z.literal("preset"), argument: z.string().regex(PRESET_REGEX) }),
