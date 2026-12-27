@@ -5,6 +5,7 @@ import type { DeviceItem } from "@/lib/config-schema";
 import type { HassEntity } from "@/lib/entities";
 import type { Hass } from "@/hooks/useHass";
 import { activeMode, airLevel, purifierModes, readPurifierMeta, timerLabel } from "@/lib/purifier";
+import { OptionMenu } from "./OptionMenu";
 import { Glass, Toggle } from "./ui";
 
 const FILTER_LOW_PCT = 10;
@@ -96,6 +97,8 @@ function ModeRow({ p, home, labelledBy }: { p: Purifier; home: boolean; labelled
   );
 }
 
+const timerText = (option: string) => (timerLabel(option) === "Mati" ? "Timer mati" : `Timer ${timerLabel(option)}`);
+
 /** Timer, lampu UV, dan kunci anak. Hanya yang tersedia dari alatnya yang tampil. */
 function ExtraControls({ p, name, home }: { p: Purifier; name: string; home: boolean }) {
   if (!p.timer && !p.uv && !p.childLock) return null;
@@ -104,22 +107,17 @@ function ExtraControls({ p, name, home }: { p: Purifier; name: string; home: boo
   return (
     <div className="flex gap-2 @max-[17rem]:gap-1.5">
       {p.timer && p.timerOptions.length > 0 && (
-        <label className={`${chipCls(timerActive, home)} ${p.on ? "" : "opacity-40"}`}>
+        <OptionMenu
+          label={`Timer ${name}`}
+          value={p.timer.state}
+          options={p.timerOptions.map((o) => ({ value: o, label: timerText(o) }))}
+          disabled={!p.on}
+          onSelect={p.setTimer}
+          className={`${chipCls(timerActive, home)} disabled:opacity-40`}
+        >
           <Timer className={iconCls} aria-hidden />
-          <span className="sr-only">Timer {name}</span>
-          <select
-            value={p.timer.state}
-            disabled={!p.on}
-            onChange={(e) => p.setTimer(e.target.value)}
-            className="min-w-0 cursor-pointer appearance-none bg-transparent disabled:cursor-not-allowed"
-          >
-            {p.timerOptions.map((o) => (
-              <option key={o} value={o} className="bg-[#fbf8f2] text-[#1f2433]">
-                {timerLabel(o) === "Mati" ? "Timer mati" : `Timer ${timerLabel(o)}`}
-              </option>
-            ))}
-          </select>
-        </label>
+          {timerText(p.timer.state)}
+        </OptionMenu>
       )}
       {p.uv && (
         <button
