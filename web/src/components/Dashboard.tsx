@@ -41,7 +41,7 @@ export function Dashboard() {
 
       <div className="grid grid-rows-[minmax(0,1fr)_auto] gap-4 sm:gap-5 md:col-span-2 fit:min-h-0 xl:gap-4 xl:col-span-5">
         <CameraCard hass={hass} />
-        <div className={`grid grid-cols-1 gap-4 sm:gap-5 ${showMikrotik ? "sm:grid-cols-2" : ""}`}>
+        <div className={`grid grid-cols-1 gap-4 sm:gap-5 xl:gap-4 ${showMikrotik ? "sm:grid-cols-2" : ""}`}>
           <ActivityCard hass={hass} />
           {showMikrotik && <MikrotikCard hass={hass} />}
         </div>
@@ -52,12 +52,10 @@ export function Dashboard() {
       </div>
 
       {purifierCard ? (
-        // Purifier setinggi baris bawah; Kelembapan dan Kualitas Udara bertumpuk di sampingnya.
-        <div className="grid gap-4 sm:grid-cols-[4fr_5fr] sm:gap-5 md:col-span-2 fit:min-h-0 xl:col-span-5 xl:gap-4">
+        // Dua kolom sama lebar, sejajar dengan Aktivitas | MikroTik di atasnya. Kelembapan dan Kualitas Udara sama tinggi di samping Purifier.
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-5 md:col-span-2 fit:min-h-0 xl:col-span-5 xl:gap-4">
           <div
-            className={`grid min-w-0 gap-4 sm:gap-5 fit:min-h-0 xl:gap-4 ${
-              showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
-            }`}
+            className={`grid min-w-0 gap-4 sm:gap-5 fit:min-h-0 xl:gap-4 ${showAirQuality ? "grid-rows-2" : "grid-rows-1"}`}
           >
             <HumidityCard hass={hass} />
             {showAirQuality && <AirQualityCard hass={hass} stacked />}

@@ -100,11 +100,12 @@ function ModeRow({ p, home, labelledBy }: { p: Purifier; home: boolean; labelled
 function ExtraControls({ p, name, home }: { p: Purifier; name: string; home: boolean }) {
   if (!p.timer && !p.uv && !p.childLock) return null;
   const timerActive = Boolean(p.timer && timerLabel(p.timer.state) !== "Mati");
+  const iconCls = `size-3.5 shrink-0 ${home ? "@max-[13.5rem]:hidden" : ""}`;
   return (
     <div className="flex gap-2 @max-[17rem]:gap-1.5">
       {p.timer && p.timerOptions.length > 0 && (
         <label className={`${chipCls(timerActive, home)} ${p.on ? "" : "opacity-40"}`}>
-          <Timer className="size-3.5 shrink-0" aria-hidden />
+          <Timer className={iconCls} aria-hidden />
           <span className="sr-only">Timer {name}</span>
           <select
             value={p.timer.state}
@@ -128,7 +129,7 @@ function ExtraControls({ p, name, home }: { p: Purifier; name: string; home: boo
           onClick={p.toggleUv}
           className={`${chipCls(p.uv.state === "on", home)} disabled:opacity-40`}
         >
-          <Sparkles className="size-3.5 shrink-0" aria-hidden />
+          <Sparkles className={iconCls} aria-hidden />
           UV
         </button>
       )}
@@ -141,7 +142,7 @@ function ExtraControls({ p, name, home }: { p: Purifier; name: string; home: boo
           onClick={p.toggleChildLock}
           className={`${chipCls(p.childLock.state === "on", home)} disabled:opacity-40`}
         >
-          <Lock className="size-3.5 shrink-0" aria-hidden />
+          <Lock className={iconCls} aria-hidden />
           Kunci anak
         </button>
       )}
@@ -177,8 +178,10 @@ export function PurifierCard({ device, hass, home = false }: { device: DeviceIte
       {(p.meta.airQualityEntity || p.meta.filterEntity) && (
         <div className="flex gap-2.5">
           {p.meta.airQualityEntity && (
-            <div className={`min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5 ${home ? "fit-short:py-1.5" : ""}`}>
-              <p className="text-xs text-ink-muted">Udara ruangan</p>
+            <div className={`min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5 ${home ? "fit-short:py-1.5 @max-[13.5rem]:px-2.5" : ""}`}>
+              <p className="text-xs text-ink-muted">
+                Udara<span className={home ? "@max-[13.5rem]:hidden" : ""}> ruangan</span>
+              </p>
               <p className={`mt-1 flex items-center gap-2 text-2xl ${home ? "fit-short:text-xl" : ""} font-semibold leading-none ${p.air?.text ?? "text-ink-muted"}`}>
                 {p.air && <span className={`size-2.5 shrink-0 rounded-full ${p.air.dot}`} aria-hidden />}
                 {p.air?.label ?? "-"}
@@ -186,7 +189,7 @@ export function PurifierCard({ device, hass, home = false }: { device: DeviceIte
             </div>
           )}
           {p.meta.filterEntity && (
-            <div className={`min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5 ${home ? "fit-short:py-1.5" : ""}`}>
+            <div className={`min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5 ${home ? "fit-short:py-1.5 @max-[13.5rem]:px-2.5" : ""}`}>
               <p className="flex items-center gap-1.5 text-xs text-ink-muted">
                 <Filter className="size-3.5" aria-hidden />
                 Filter
