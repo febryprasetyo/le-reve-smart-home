@@ -1,10 +1,12 @@
 "use client";
 
 import { useConfig } from "@/hooks/ConfigProvider";
+import { homePurifier } from "@/lib/purifier";
 import { useHassContext } from "@/hooks/HassProvider";
 import { ActivityCard, MikrotikCard } from "./BottomCards";
 import { AcCard, CameraCard, LightsCard } from "./DeviceCards";
 import { PrayerAgendaCard, WeatherCard } from "./InfoCards";
+import { PurifierHomeCard } from "./PurifierCard";
 import { AirQualityCard, HumidityCard, PowerCard } from "./StatCards";
 
 export function Dashboard() {
@@ -16,7 +18,9 @@ export function Dashboard() {
   const showCalendar = modules?.calendar ?? true;
   const showPrayerAgenda = showPrayer || showCalendar;
   const showMikrotik = modules?.mikrotik ?? true;
-  const showPower = modules?.power ?? true;
+  const purifier = homePurifier(config?.devices ?? []);
+  const purifierCard = purifier?.replacesPower ? purifier.device : null;
+  const showPower = !purifierCard && (modules?.power ?? true);
   const showAirQuality = modules?.airQuality ?? true;
 
   // Setiap sel memakai `grid` agar kartu di dalamnya mengisi penuh tinggi baris tanpa celah kosong.
@@ -52,8 +56,9 @@ export function Dashboard() {
           showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
         }`}
       >
-        <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${showPower ? "grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${showPower || purifierCard ? "grid-cols-2" : "grid-cols-1"}`}>
           <HumidityCard hass={hass} />
+          {purifierCard && <PurifierHomeCard device={purifierCard} hass={hass} />}
           {showPower && <PowerCard hass={hass} />}
         </div>
         {showAirQuality && <AirQualityCard hass={hass} />}

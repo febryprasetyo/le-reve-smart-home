@@ -1,12 +1,15 @@
 "use client";
 
-import { Fan, Filter, Lock, Sparkles, Timer, Wind } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, Fan, Filter, Lock, Sparkles, Timer, Wind } from "lucide-react";
 import type { DeviceItem } from "@/lib/config-schema";
+import type { HassEntity } from "@/lib/entities";
 import type { Hass } from "@/hooks/useHass";
 import { activeMode, airLevel, purifierModes, readPurifierMeta, timerLabel } from "@/lib/purifier";
+import { PurifierDetail } from "./PurifierDetail";
 import { Glass, Toggle } from "./ui";
 
-const FILTER_LOW_PCT = 10;
+export const FILTER_LOW_PCT = 10;
 const isOnline = (state: string | undefined) => state !== undefined && state !== "unavailable" && state !== "unknown";
 
 /** Status dan perintah purifier, dipakai bersama oleh kartu Perangkat dan kontrol ringkas di Beranda. */
@@ -23,6 +26,17 @@ export function usePurifier(device: DeviceItem, hass: Hass) {
     return c && isOnline(c.state) ? c : undefined;
   };
 
+  const toggleCompanion = (c: HassEntity | undefined) => {
+    if (!c) return;
+    const next = c.state === "on" ? "off" : "on";
+    void hass.callService("switch", `turn_${next}`, { entity_id: c.entity_id }, { state: next });
+  };
+
+  const filter = online ? companion(meta.filterEntity) : undefined;
+  const timer = companion(meta.timerEntity);
+  const uv = companion(meta.uvEntity);
+  const childLock = companion(meta.childLockEntity);
+
   return {
     online,
     on,
@@ -30,10 +44,11 @@ export function usePurifier(device: DeviceItem, hass: Hass) {
     mode,
     shortStatus: !s ? "Tidak ditemukan" : !online ? "Tidak terhubung" : on ? (mode?.label ?? "Menyala") : "Mati",
     air: online ? airLevel(companion(meta.airQualityEntity)?.state) : null,
-    filter: online ? companion(meta.filterEntity) : undefined,
-    timer: companion(meta.timerEntity),
-    uv: companion(meta.uvEntity),
-    childLock: companion(meta.childLockEntity),
+    filterPct: filter ? Number(filter.state) : Number.NaN,
+    timer,
+    timerOptions: Array.isArray(timer?.attributes.options) ? (timer.attributes.options as string[]) : [],
+    uv,
+    childLock,
     meta,
     togglePower: () => {
       void hass.callService("fan", on ? "turn_off" : "turn_on", { entity_id: device.entityId }, { state: on ? "off" : "on" });
@@ -41,6 +56,11 @@ export function usePurifier(device: DeviceItem, hass: Hass) {
     setMode: (percentage: number) => {
       void hass.callService("fan", "set_percentage", { entity_id: device.entityId, percentage }, { attributes: { percentage } });
     },
+    setTimer: (option: string) => {
+      if (timer) void hass.callService("select", "select_option", { entity_id: timer.entity_id, option }, { state: option });
+    },
+    toggleUv: () => toggleCompanion(uv),
+    toggleChildLock: () => toggleCompanion(childLock),
   };
 }
 
@@ -51,31 +71,36 @@ const chipCls = (active: boolean) =>
 
 export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass }) {
   const p = usePurifier(device, hass);
-  const filterPct = p.filter ? Number(p.filter.state) : Number.NaN;
-  const timerOptions = Array.isArray(p.timer?.attributes.options) ? (p.timer.attributes.options as string[]) : [];
+  const [detailOpen, setDetailOpen] = useState(false);
+  const { filterPct, timerOptions } = p;
   const timerActive = Boolean(p.timer && timerLabel(p.timer.state) !== "Mati");
-
-  const toggleSwitch = (entityId: string, on: boolean) => {
-    void hass.callService("switch", on ? "turn_off" : "turn_on", { entity_id: entityId }, { state: on ? "off" : "on" });
-  };
 
   return (
     <Glass className="flex flex-col gap-4 rounded-[22px] p-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`Buka detail ${device.name}`}
+          onClick={() => setDetailOpen(true)}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left"
+        >
           <span
             className={`grid size-11 shrink-0 place-items-center rounded-full ${p.on ? "bg-emerald-600/15 text-emerald-700" : "bg-track text-ink-soft"}`}
           >
             <Wind className="size-5" aria-hidden />
           </span>
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold text-ink">{device.name}</h3>
-            <p className="truncate text-xs text-ink-muted">
+          <span className="min-w-0">
+            <span className="flex items-center gap-1 text-sm font-semibold text-ink">
+              <span className="truncate">{device.name}</span>
+              <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden />
+            </span>
+            <span className="block truncate text-xs text-ink-muted">
               {p.mode ? `Menyala · ${p.mode.label}` : p.shortStatus}
               {device.area?.trim() ? ` · ${device.area.trim()}` : ""}
-            </p>
-          </div>
-        </div>
+            </span>
+          </span>
+        </button>
         <Toggle on={p.on} disabled={!p.online} onChange={p.togglePower} label={p.on ? `Matikan ${device.name}` : `Nyalakan ${device.name}`} />
       </div>
 
@@ -144,14 +169,7 @@ export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass 
               <select
                 value={p.timer.state}
                 disabled={!p.on}
-                onChange={(e) =>
-                  void hass.callService(
-                    "select",
-                    "select_option",
-                    { entity_id: p.timer!.entity_id, option: e.target.value },
-                    { state: e.target.value },
-                  )
-                }
+                onChange={(e) => p.setTimer(e.target.value)}
                 className="min-w-0 cursor-pointer appearance-none bg-transparent disabled:cursor-not-allowed"
               >
                 {timerOptions.map((o) => (
@@ -167,7 +185,7 @@ export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass 
               type="button"
               aria-pressed={p.uv.state === "on"}
               disabled={!p.on}
-              onClick={() => toggleSwitch(p.uv!.entity_id, p.uv!.state === "on")}
+              onClick={p.toggleUv}
               className={`${chipCls(p.uv.state === "on")} disabled:opacity-40`}
             >
               <Sparkles className="size-3.5 shrink-0" aria-hidden />
@@ -180,7 +198,7 @@ export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass 
               type="button"
               aria-pressed={p.childLock.state === "on"}
               disabled={!p.online}
-              onClick={() => toggleSwitch(p.childLock!.entity_id, p.childLock!.state === "on")}
+              onClick={p.toggleChildLock}
               className={`${chipCls(p.childLock.state === "on")} disabled:opacity-40`}
             >
               <Lock className="size-3.5 shrink-0" aria-hidden />
@@ -189,6 +207,66 @@ export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass 
           )}
         </div>
       )}
+      {detailOpen && <PurifierDetail device={device} hass={hass} onClose={() => setDetailOpen(false)} />}
+    </Glass>
+  );
+}
+
+/** Kartu Purifier di Beranda, seukuran kartu Kelembapan. Kontrol lainnya ada di kartu detail. */
+export function PurifierHomeCard({ device, hass }: { device: DeviceItem; hass: Hass }) {
+  const p = usePurifier(device, hass);
+  const [detailOpen, setDetailOpen] = useState(false);
+
+  return (
+    <Glass className="@container flex flex-col justify-between gap-2 rounded-[22px] p-4 fit:min-h-0 fit:p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`Buka detail ${device.name}`}
+          onClick={() => setDetailOpen(true)}
+          className="min-w-0 flex-1 rounded-xl text-left"
+        >
+          <span className="flex items-center gap-0.5 text-[15px] font-semibold leading-tight text-ink">
+            <span className="truncate">{device.name}</span>
+            <ChevronRight className="size-4 shrink-0 text-ink-muted" aria-hidden />
+          </span>
+          <span className="mt-0.5 block truncate text-[11px] text-ink-muted">{p.shortStatus}</span>
+        </button>
+        <Toggle on={p.on} disabled={!p.online} onChange={p.togglePower} label={p.on ? `Matikan ${device.name}` : `Nyalakan ${device.name}`} />
+      </div>
+
+      {p.meta.airQualityEntity && (
+        <p className="flex items-baseline gap-1.5">
+          <span className={`text-[22px] font-semibold leading-none tracking-[-0.02em] ${p.air?.text ?? "text-ink-muted"}`}>
+            {p.air?.label ?? "-"}
+          </span>
+          <span className="truncate text-[11px] text-ink-muted">udara ruangan</span>
+        </p>
+      )}
+
+      {/* Kartu terlalu sempit di HP: mode dipilih lewat kartu detail. */}
+      <div role="radiogroup" aria-label={`Mode kipas ${device.name}`} className="hidden gap-0.5 rounded-full bg-track p-0.5 @min-[11.5rem]:flex">
+        {p.modes.map((m) => {
+          const selected = p.mode?.percentage === m.percentage;
+          return (
+            <button
+              key={m.percentage}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={!p.on}
+              onClick={() => p.setMode(m.percentage)}
+              className={`min-h-7 min-w-0 flex-auto rounded-full text-[10px] font-medium transition disabled:opacity-40 @min-[17rem]:min-h-9 @min-[17rem]:flex-1 @min-[17rem]:text-xs ${
+                selected ? "bg-white font-semibold text-ink shadow-xs" : "text-ink-soft hover:text-ink"
+              }`}
+            >
+              {m.label}
+            </button>
+          );
+        })}
+      </div>
+      {detailOpen && <PurifierDetail device={device} hass={hass} onClose={() => setDetailOpen(false)} />}
     </Glass>
   );
 }

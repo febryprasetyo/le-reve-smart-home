@@ -1,11 +1,14 @@
 "use client";
 
-import { CloudFog, Sun, Wind } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, CloudFog, Sun, Wind } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
 import type { DeviceItem } from "@/lib/config-schema";
+import { homePurifier } from "@/lib/purifier";
 import { useWeather } from "@/hooks/useWeather";
 import type { Hass } from "@/hooks/useHass";
 import { usePurifier } from "./PurifierCard";
+import { PurifierDetail } from "./PurifierDetail";
 import { Glass, Toggle, Unavailable } from "./ui";
 
 function Sparkline({ values }: { values: number[] }) {
@@ -149,11 +152,21 @@ function uvLevel(v: number): Level {
 /** Kontrol ringkas purifier di kepala kartu Kualitas Udara; kontrol lengkap ada di halaman Perangkat. */
 function PurifierQuickControl({ device, hass }: { device: DeviceItem; hass: Hass }) {
   const p = usePurifier(device, hass);
+  const [detailOpen, setDetailOpen] = useState(false);
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <div className="min-w-0 text-right">
-        <p className="truncate text-xs font-semibold leading-tight text-ink">{device.name}</p>
-        <p className="truncate text-[11px] leading-tight text-ink-muted">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-label={`Buka detail ${device.name}`}
+        onClick={() => setDetailOpen(true)}
+        className="-my-1.5 min-w-0 rounded-xl px-2 py-1.5 text-right transition hover:bg-track"
+      >
+        <span className="flex items-center justify-end gap-0.5 text-xs font-semibold leading-tight text-ink">
+          <span className="truncate">{device.name}</span>
+          <ChevronRight className="size-3.5 shrink-0 text-ink-muted" aria-hidden />
+        </span>
+        <span className="block truncate text-[11px] leading-tight text-ink-muted">
           {p.shortStatus}
           {p.air && (
             <>
@@ -161,16 +174,19 @@ function PurifierQuickControl({ device, hass }: { device: DeviceItem; hass: Hass
               <strong className={`font-semibold ${p.air.text}`}>{p.air.label}</strong>
             </>
           )}
-        </p>
-      </div>
+        </span>
+      </button>
       <Toggle on={p.on} disabled={!p.online} onChange={p.togglePower} label={p.on ? `Matikan ${device.name}` : `Nyalakan ${device.name}`} />
+      {detailOpen && <PurifierDetail device={device} hass={hass} onClose={() => setDetailOpen(false)} />}
     </div>
   );
 }
 
 export function AirQualityCard({ hass }: { hass: Hass }) {
   const { config } = useConfig();
-  const purifier = config?.devices.find((d) => d.kind === "purifier" && d.enabled);
+  // Kontrol ringkas hanya muncul bila purifier tidak punya kartu sendiri di Beranda.
+  const home = homePurifier(config?.devices ?? []);
+  const purifier = home && !home.replacesPower ? home.device : null;
   const { data, error, loading } = useWeather();
   const air = data?.air ?? null;
   const aqi = air?.aqi ?? null;

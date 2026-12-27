@@ -21,6 +21,12 @@ export function readPurifierMeta(meta: Record<string, unknown>): PurifierMeta {
   return out;
 }
 
+/** Purifier pertama yang aktif, dan apakah kartunya mengisi tempat kartu Daya Listrik di Beranda (bawaan: ya). */
+export function homePurifier(devices: DeviceItem[]): { device: DeviceItem; replacesPower: boolean } | null {
+  const device = devices.find((d) => d.kind === "purifier" && d.enabled);
+  return device ? { device, replacesPower: device.meta.replacePowerCard !== false } : null;
+}
+
 export function companionEntityIds(device: Pick<DeviceItem, "kind" | "meta">): string[] {
   return device.kind === "purifier" ? Object.values(readPurifierMeta(device.meta)) : [];
 }

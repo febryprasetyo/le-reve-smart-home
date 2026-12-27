@@ -8,7 +8,7 @@ import { POST } from "@/app/api/services/[domain]/[service]/route";
 import { getAllowedEntityIds, getPublicConfig, saveSettings } from "../config-repo";
 import type { DeviceItem } from "../config-schema";
 import { closeDb, getDb } from "../db";
-import { activeMode, detectPurifierMeta, purifierModes, readPurifierMeta } from "../purifier";
+import { activeMode, detectPurifierMeta, homePurifier, purifierModes, readPurifierMeta } from "../purifier";
 
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
@@ -53,6 +53,13 @@ describe("purifier helpers", () => {
     const ids = [...Object.values(META), RESET, "sensor.gg_1_temperature", "sensor.gg_10_air_quality"];
     expect(detectPurifierMeta(FAN, ids)).toEqual(META);
     expect(detectPurifierMeta("fan.lain", ids)).toEqual({});
+  });
+
+  it("replaces the power card by default, unless switched off", () => {
+    expect(homePurifier([])).toBeNull();
+    expect(homePurifier([purifier({ enabled: false })])).toBeNull();
+    expect(homePurifier([purifier()])?.replacesPower).toBe(true);
+    expect(homePurifier([purifier({ meta: { ...META, replacePowerCard: false } })])?.replacesPower).toBe(false);
   });
 
   it("ignores companion entities from the wrong domain", () => {
