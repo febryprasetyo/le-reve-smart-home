@@ -56,7 +56,7 @@ export function Dashboard() {
           showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
         }`}
       >
-        <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${showPower || purifierCard ? "grid-cols-2" : "grid-cols-1"}`}>
+        <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${purifierCard ? "sm:grid-cols-[4fr_5fr]" : showPower ? "grid-cols-2" : "grid-cols-1"}`}>
           <HumidityCard hass={hass} />
           {purifierCard && <PurifierHomeCard device={purifierCard} hass={hass} />}
           {showPower && <PowerCard hass={hass} />}
