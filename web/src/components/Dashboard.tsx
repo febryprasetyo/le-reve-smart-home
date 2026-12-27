@@ -6,7 +6,7 @@ import { useHassContext } from "@/hooks/HassProvider";
 import { ActivityCard, MikrotikCard } from "./BottomCards";
 import { AcCard, CameraCard, LightsCard } from "./DeviceCards";
 import { PrayerAgendaCard, WeatherCard } from "./InfoCards";
-import { PurifierHomeCard } from "./PurifierCard";
+import { PurifierCard } from "./PurifierCard";
 import { AirQualityCard, HumidityCard, PowerCard } from "./StatCards";
 
 export function Dashboard() {
@@ -51,18 +51,32 @@ export function Dashboard() {
         <LightsCard hass={hass} />
       </div>
 
-      <div
-        className={`grid gap-4 sm:gap-5 md:col-span-2 fit:min-h-0 xl:gap-4 xl:col-span-5 ${
-          showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
-        }`}
-      >
-        <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${purifierCard ? "sm:grid-cols-[4fr_5fr]" : showPower ? "grid-cols-2" : "grid-cols-1"}`}>
-          <HumidityCard hass={hass} />
-          {purifierCard && <PurifierHomeCard device={purifierCard} hass={hass} />}
-          {showPower && <PowerCard hass={hass} />}
+      {purifierCard ? (
+        // Purifier setinggi baris bawah; Kelembapan dan Kualitas Udara bertumpuk di sampingnya.
+        <div className="grid gap-4 sm:grid-cols-[4fr_5fr] sm:gap-5 md:col-span-2 fit:min-h-0 xl:col-span-5 xl:gap-4">
+          <div
+            className={`grid min-w-0 gap-4 sm:gap-5 fit:min-h-0 xl:gap-4 ${
+              showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
+            }`}
+          >
+            <HumidityCard hass={hass} />
+            {showAirQuality && <AirQualityCard hass={hass} stacked />}
+          </div>
+          <PurifierCard device={purifierCard} hass={hass} home />
         </div>
-        {showAirQuality && <AirQualityCard hass={hass} />}
-      </div>
+      ) : (
+        <div
+          className={`grid gap-4 sm:gap-5 md:col-span-2 fit:min-h-0 xl:gap-4 xl:col-span-5 ${
+            showAirQuality ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-rows-[minmax(0,1fr)]"
+          }`}
+        >
+          <div className={`grid gap-4 sm:gap-5 fit:min-h-0 fit:gap-4 ${showPower ? "grid-cols-2" : "grid-cols-1"}`}>
+            <HumidityCard hass={hass} />
+            {showPower && <PowerCard hass={hass} />}
+          </div>
+          {showAirQuality && <AirQualityCard hass={hass} />}
+        </div>
+      )}
     </div>
   );
 }

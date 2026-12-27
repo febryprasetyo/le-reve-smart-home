@@ -64,18 +64,14 @@ export function usePurifier(device: DeviceItem, hass: Hass) {
 
 type Purifier = ReturnType<typeof usePurifier>;
 
-// Kartu Beranda bisa hanya selebar 226px (layar 1280px), jadi ukurannya mengikuti lebar kartu.
-const COMPACT_MODE = "min-h-7 flex-auto text-[10px] @min-[17rem]:min-h-8.5 @min-[17rem]:flex-1 @min-[17rem]:text-xs";
-const COMPACT_CHIP = "min-h-7 flex-auto gap-1 px-1.5 text-[10px] @min-[17rem]:min-h-8.5 @min-[17rem]:gap-1.5 @min-[17rem]:text-xs";
-
-const chipCls = (active: boolean, compact = false) =>
-  `flex items-center justify-center rounded-full font-medium transition ${
-    compact ? COMPACT_CHIP : "min-h-11 flex-1 gap-1.5 px-2 text-xs"
+const chipCls = (active: boolean, home = false) =>
+  `flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-medium transition ${
+    home ? "flex-1 fit-short:min-h-8 @max-[17rem]:flex-auto @max-[17rem]:gap-1 @max-[17rem]:px-1.5 @max-[17rem]:text-[10px]" : "flex-1"
   } ${active ? "bg-amber-500/20 text-amber-900 hover:bg-amber-500/30" : "bg-track text-ink-soft hover:bg-track-strong"}`;
 
-function ModeRow({ p, compact = false, label, labelledBy }: { p: Purifier; compact?: boolean; label?: string; labelledBy?: string }) {
+function ModeRow({ p, home, labelledBy }: { p: Purifier; home: boolean; labelledBy: string }) {
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} aria-label={label} className={`flex gap-0.5 rounded-full bg-track ${compact ? "p-0.5" : "p-1"}`}>
+    <div role="radiogroup" aria-labelledby={labelledBy} className={`flex gap-1 rounded-full bg-track p-1 ${home ? "fit-short:p-0.5 @max-[17rem]:gap-0" : ""}`}>
       {p.modes.map((m) => {
         const selected = p.mode?.percentage === m.percentage;
         return (
@@ -86,7 +82,9 @@ function ModeRow({ p, compact = false, label, labelledBy }: { p: Purifier; compa
             aria-checked={selected}
             disabled={!p.on}
             onClick={() => p.setMode(m.percentage)}
-            className={`min-w-0 rounded-full font-medium transition disabled:opacity-40 ${compact ? COMPACT_MODE : "min-h-10 flex-1 text-xs"} ${
+            className={`min-h-10 min-w-0 rounded-full text-xs font-medium transition disabled:opacity-40 ${
+              home ? "flex-1 fit-short:min-h-8 @max-[17rem]:flex-auto @max-[17rem]:text-[10px]" : "flex-1"
+            } ${
               selected ? "bg-white font-semibold text-ink shadow-xs" : "text-ink-soft hover:text-ink"
             }`}
           >
@@ -99,13 +97,13 @@ function ModeRow({ p, compact = false, label, labelledBy }: { p: Purifier; compa
 }
 
 /** Timer, lampu UV, dan kunci anak. Hanya yang tersedia dari alatnya yang tampil. */
-function ExtraControls({ p, name, compact = false }: { p: Purifier; name: string; compact?: boolean }) {
+function ExtraControls({ p, name, home }: { p: Purifier; name: string; home: boolean }) {
   if (!p.timer && !p.uv && !p.childLock) return null;
   const timerActive = Boolean(p.timer && timerLabel(p.timer.state) !== "Mati");
   return (
-    <div className={`flex ${compact ? "gap-1.5" : "gap-2"}`}>
+    <div className="flex gap-2 @max-[17rem]:gap-1.5">
       {p.timer && p.timerOptions.length > 0 && (
-        <label className={`${chipCls(timerActive, compact)} ${p.on ? "" : "opacity-40"}`}>
+        <label className={`${chipCls(timerActive, home)} ${p.on ? "" : "opacity-40"}`}>
           <Timer className="size-3.5 shrink-0" aria-hidden />
           <span className="sr-only">Timer {name}</span>
           <select
@@ -128,7 +126,7 @@ function ExtraControls({ p, name, compact = false }: { p: Purifier; name: string
           aria-pressed={p.uv.state === "on"}
           disabled={!p.on}
           onClick={p.toggleUv}
-          className={`${chipCls(p.uv.state === "on", compact)} disabled:opacity-40`}
+          className={`${chipCls(p.uv.state === "on", home)} disabled:opacity-40`}
         >
           <Sparkles className="size-3.5 shrink-0" aria-hidden />
           UV
@@ -141,7 +139,7 @@ function ExtraControls({ p, name, compact = false }: { p: Purifier; name: string
           aria-pressed={p.childLock.state === "on"}
           disabled={!p.online}
           onClick={p.toggleChildLock}
-          className={`${chipCls(p.childLock.state === "on", compact)} disabled:opacity-40`}
+          className={`${chipCls(p.childLock.state === "on", home)} disabled:opacity-40`}
         >
           <Lock className="size-3.5 shrink-0" aria-hidden />
           Kunci anak
@@ -151,16 +149,17 @@ function ExtraControls({ p, name, compact = false }: { p: Purifier; name: string
   );
 }
 
-export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass }) {
+/** Kartu yang sama untuk Perangkat dan Beranda; `home` merapatkannya bila ruang di Beranda sempit. */
+export function PurifierCard({ device, hass, home = false }: { device: DeviceItem; hass: Hass; home?: boolean }) {
   const p = usePurifier(device, hass);
   const { filterPct } = p;
 
   return (
-    <Glass className="flex flex-col gap-4 rounded-[22px] p-4">
+    <Glass className={`@container flex flex-col rounded-[22px] p-4 ${home ? "justify-between gap-3 fit-short:gap-2 fit:p-3.5 fit:min-h-0" : "gap-4"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span
-            className={`grid size-11 shrink-0 place-items-center rounded-full ${p.on ? "bg-emerald-600/15 text-emerald-700" : "bg-track text-ink-soft"}`}
+            className={`grid size-11 shrink-0 place-items-center rounded-full ${home ? "fit-short:size-9" : ""} ${p.on ? "bg-emerald-600/15 text-emerald-700" : "bg-track text-ink-soft"}`}
           >
             <Wind className="size-5" aria-hidden />
           </span>
@@ -178,22 +177,22 @@ export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass 
       {(p.meta.airQualityEntity || p.meta.filterEntity) && (
         <div className="flex gap-2.5">
           {p.meta.airQualityEntity && (
-            <div className="min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5">
+            <div className={`min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5 ${home ? "fit-short:py-1.5" : ""}`}>
               <p className="text-xs text-ink-muted">Udara ruangan</p>
-              <p className={`mt-1 flex items-center gap-2 text-2xl font-semibold leading-none ${p.air?.text ?? "text-ink-muted"}`}>
+              <p className={`mt-1 flex items-center gap-2 text-2xl ${home ? "fit-short:text-xl" : ""} font-semibold leading-none ${p.air?.text ?? "text-ink-muted"}`}>
                 {p.air && <span className={`size-2.5 shrink-0 rounded-full ${p.air.dot}`} aria-hidden />}
                 {p.air?.label ?? "-"}
               </p>
             </div>
           )}
           {p.meta.filterEntity && (
-            <div className="min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5">
+            <div className={`min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5 ${home ? "fit-short:py-1.5" : ""}`}>
               <p className="flex items-center gap-1.5 text-xs text-ink-muted">
                 <Filter className="size-3.5" aria-hidden />
                 Filter
               </p>
               <p
-                className={`mt-1 text-2xl font-semibold leading-none tabular-nums ${
+                className={`mt-1 text-2xl ${home ? "fit-short:text-xl" : ""} font-semibold leading-none tabular-nums ${
                   !Number.isFinite(filterPct) ? "text-ink-muted" : filterPct <= FILTER_LOW_PCT ? "text-red-700" : "text-ink"
                 }`}
               >
@@ -205,57 +204,14 @@ export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass 
       )}
 
       <div>
-        <p id={`mode-${device.id}`} className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+        <p id={`mode-${device.id}`} className={`mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-muted ${home ? "fit-short:mb-1" : ""}`}>
           <Fan className="size-3.5" aria-hidden />
           Mode kipas
         </p>
-        <ModeRow p={p} labelledBy={`mode-${device.id}`} />
+        <ModeRow p={p} home={home} labelledBy={`mode-${device.id}`} />
       </div>
 
-      <ExtraControls p={p} name={device.name} />
-    </Glass>
-  );
-}
-
-/** Kartu Purifier di Beranda: semua kondisi dan kontrol langsung terlihat, tanpa perlu dibuka. */
-export function PurifierHomeCard({ device, hass }: { device: DeviceItem; hass: Hass }) {
-  const p = usePurifier(device, hass);
-  const filterKnown = Number.isFinite(p.filterPct);
-  const filterTone = !filterKnown ? "text-ink-muted" : p.filterPct <= FILTER_LOW_PCT ? "text-red-700" : "text-ink";
-
-  return (
-    <Glass className="@container flex flex-col justify-between gap-2.5 rounded-[22px] p-4 fit:min-h-0 fit:gap-1.5 fit:p-3.5">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="truncate text-[15px] font-semibold leading-tight text-ink">{device.name}</h2>
-          <p className="truncate text-[11px] leading-tight text-ink-muted">
-            {!p.online ? (
-              p.shortStatus
-            ) : (
-              <>
-                {p.meta.airQualityEntity && (
-                  <>
-                    Udara <strong className={`font-semibold ${p.air?.text ?? ""}`}>{p.air?.label ?? "-"}</strong>
-                  </>
-                )}
-                {p.meta.airQualityEntity && p.meta.filterEntity && " · "}
-                {p.meta.filterEntity && (
-                  <>
-                    Filter{" "}
-                    <strong className={`font-semibold tabular-nums ${filterTone}`}>
-                      {filterKnown ? `${Math.round(p.filterPct)}%` : "-"}
-                    </strong>
-                  </>
-                )}
-                {!p.meta.airQualityEntity && !p.meta.filterEntity && p.shortStatus}
-              </>
-            )}
-          </p>
-        </div>
-        <Toggle on={p.on} disabled={!p.online} onChange={p.togglePower} label={p.on ? `Matikan ${device.name}` : `Nyalakan ${device.name}`} />
-      </div>
-      <ModeRow p={p} compact label={`Mode kipas ${device.name}`} />
-      <ExtraControls p={p} name={device.name} compact />
+      <ExtraControls p={p} home={home} name={device.name} />
     </Glass>
   );
 }

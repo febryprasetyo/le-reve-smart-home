@@ -3,6 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Beranda satu layar tanpa scroll: hanya bila layar cukup lebar DAN cukup tinggi agar tidak ada kartu terpotong. */
 @custom-variant fit (@media (min-width: 1280px) and (min-height: 860px));
+/* Satu layar tetapi pendek (mis. laptop): kartu padat memakai jarak yang lebih rapat. */
+@custom-variant fit-short (@media (min-width: 1280px) and (min-height: 860px) and (max-height: 979.98px));
 
 @theme inline {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;

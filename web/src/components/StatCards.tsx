@@ -169,7 +169,8 @@ function PurifierQuickControl({ device, hass }: { device: DeviceItem; hass: Hass
   );
 }
 
-export function AirQualityCard({ hass }: { hass: Hass }) {
+/** `stacked`: daftar tiga baris untuk kolom sempit di samping kartu Purifier. */
+export function AirQualityCard({ hass, stacked = false }: { hass: Hass; stacked?: boolean }) {
   const { config } = useConfig();
   // Kontrol ringkas hanya muncul bila purifier tidak punya kartu sendiri di Beranda.
   const home = homePurifier(config?.devices ?? []);
@@ -218,6 +219,28 @@ export function AirQualityCard({ hass }: { hass: Hass }) {
       level: uv !== null ? uvLevel(uv) : null,
     },
   ];
+
+  if (stacked) {
+    return (
+      <Glass className="@container rounded-[22px] p-4 fit:p-3.5">
+        <header className="mb-1.5 flex items-center justify-between gap-2">
+          <h2 className="shrink-0 text-[15px] font-semibold text-ink">Kualitas Udara</h2>
+          {advice && <span className={`truncate text-[11px] font-semibold @max-[13rem]:hidden ${advice.tone}`}>{advice.text}</span>}
+        </header>
+        <ul className="divide-y divide-stone-900/10">
+          {items.map(({ title, Icon, value, unit, level }) => (
+            <li key={title} className="flex min-h-9 items-center gap-1.5 fit-short:min-h-7">
+              <Icon className="size-3.5 shrink-0 text-ink-soft" aria-hidden />
+              <span className="shrink-0 text-[11px] text-ink-soft">{title}</span>
+              <span className="ml-auto text-base font-semibold leading-none tabular-nums text-ink fit-short:text-sm">{value}</span>
+              <span className="text-[10px] text-ink-muted @max-[13rem]:hidden">{unit}</span>
+              {level && <span className={`w-14 shrink-0 truncate text-right text-[10px] font-semibold ${level.text}`}>{level.label}</span>}
+            </li>
+          ))}
+        </ul>
+      </Glass>
+    );
+  }
 
   return (
     <Glass className="rounded-[22px] p-4 fit:p-3.5">
