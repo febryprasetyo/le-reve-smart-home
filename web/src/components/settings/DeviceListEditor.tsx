@@ -9,6 +9,7 @@ import type {
   DeviceKind,
   DiscoveredEntity,
 } from "@/lib/config-schema";
+import { detectPurifierMeta, PURIFIER_COMPANIONS } from "@/lib/purifier";
 import { EntityPicker } from "./EntityPicker";
 import { inputCls, secondaryButtonCls } from "./fields";
 
@@ -31,6 +32,7 @@ export interface DeviceListEditorProps {
 const DEFAULT_DOMAINS: Record<DeviceKind, string[]> = {
   light: ["light"],
   ac: ["climate"],
+  purifier: ["fan"],
   camera: ["camera"],
   switch: ["switch", "input_boolean", "fan"],
   sensor: ["sensor", "binary_sensor"],
@@ -252,6 +254,12 @@ export function DeviceListEditor({
                           if (!item.name.trim() && selected?.friendly_name) {
                             patch.name = selected.friendly_name;
                           }
+                          if (kind === "purifier" && selected) {
+                            patch.meta = {
+                              ...item.meta,
+                              ...detectPurifierMeta(entityId, entities.map((e) => e.entity_id)),
+                            };
+                          }
                           handleUpdate(item.id, patch);
                         }}
                       />
@@ -314,6 +322,42 @@ export function DeviceListEditor({
                         </button>
                       </div>
                     </div>
+
+                    {kind === "purifier" && (
+                      <div className="mt-5 space-y-4 border-t border-stone-900/15 pt-5">
+                        <p className="text-sm leading-relaxed text-ink-muted">
+                          Entity pendamping (opsional). Terisi otomatis saat entity purifier dipilih dari daftar. Yang
+                          kosong tidak ditampilkan di kartu.
+                        </p>
+                        <div className="grid gap-5 md:grid-cols-2">
+                          {PURIFIER_COMPANIONS.map((c) => {
+                            const value = item.meta[c.key];
+                            return (
+                              <EntityPicker
+                                key={c.key}
+                                id={`dev-${c.key}-${item.id}`}
+                                label={c.label}
+                                entities={entities}
+                                domainFilter={c.domain}
+                                value={typeof value === "string" ? value : ""}
+                                loading={entitiesLoading}
+                                error={entitiesError}
+                                onChange={(entityId) => handleUpdateMeta(item.id, { [c.key]: entityId })}
+                              />
+                            );
+                          })}
+                        </div>
+                        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-stone-900/12 bg-chip px-3.5 py-2 text-sm font-medium text-ink-soft">
+                          <input
+                            type="checkbox"
+                            checked={item.meta.replacePowerCard !== false}
+                            onChange={(e) => handleUpdateMeta(item.id, { replacePowerCard: e.target.checked })}
+                            className="size-5 shrink-0 accent-amber-600"
+                          />
+                          Gantikan kartu Daya Listrik di Beranda
+                        </label>
+                      </div>
+                    )}
 
                     {camMeta && (
                       <div className="mt-5 grid gap-5 border-t border-stone-900/15 pt-5 md:grid-cols-2">

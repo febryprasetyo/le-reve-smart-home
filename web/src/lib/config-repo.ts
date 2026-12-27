@@ -29,6 +29,7 @@ import {
 } from "./config-schema";
 import { decryptSecret, encryptSecret, tokenHint } from "./crypto-secrets";
 import { getDb, withTransaction } from "./db";
+import { companionEntityIds } from "./purifier";
 import { validateUpstreamUrl } from "./url-guard";
 
 export type SecretKey = "ha_token" | "frigate_password" | "frigate_token";
@@ -497,15 +498,15 @@ export function saveSettings(input: SettingsUpdatePayload, clientIp = "lokal"): 
 
 export function getAllowedEntityIds(): string[] {
   const db = getDb();
-  const deviceRows = db
-    .prepare("SELECT entity_id FROM devices WHERE enabled = 1")
-    .all() as Array<{ entity_id: string }>;
   const slotRows = db
     .prepare("SELECT entity_id FROM entity_slots")
     .all() as Array<{ entity_id: string }>;
 
   const ids = new Set<string>();
-  for (const row of deviceRows) ids.add(row.entity_id);
+  for (const device of readDevices(true)) {
+    ids.add(device.entityId);
+    for (const id of companionEntityIds(device)) ids.add(id);
+  }
   for (const row of slotRows) ids.add(row.entity_id);
   return [...ids];
 }
@@ -521,6 +522,11 @@ export function getDeviceByEntityId(entityId: string): DeviceItem | null {
     )
     .get(entityId) as unknown as DeviceRow | undefined;
   return row ? mapDeviceRow(row) : null;
+}
+
+/** Perangkat purifier aktif yang memakai entity ini sebagai kontrol pendamping (timer, UV, kunci anak). */
+export function getDeviceByCompanionId(entityId: string): DeviceItem | null {
+  return readDevices(true).find((device) => companionEntityIds(device).includes(entityId)) ?? null;
 }
 
 export function exportBackup(): BackupPayload {

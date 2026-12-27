@@ -47,7 +47,7 @@ describe("config-schema", () => {
   });
 
   it("validates DeviceKind and DeviceItem", () => {
-    for (const kind of ["light", "ac", "camera", "switch", "sensor", "script", "network"]) {
+    for (const kind of ["light", "ac", "purifier", "camera", "switch", "sensor", "script", "network"]) {
       expect(deviceKindSchema.safeParse(kind).success).toBe(true);
     }
     expect(deviceKindSchema.safeParse("doorbell").success).toBe(false);

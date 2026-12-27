@@ -2,9 +2,12 @@
 
 import { CloudFog, Sun, Wind } from "lucide-react";
 import { useConfig } from "@/hooks/ConfigProvider";
+import type { DeviceItem } from "@/lib/config-schema";
+import { homePurifier } from "@/lib/purifier";
 import { useWeather } from "@/hooks/useWeather";
 import type { Hass } from "@/hooks/useHass";
-import { Glass, Unavailable } from "./ui";
+import { usePurifier } from "./PurifierCard";
+import { Glass, Toggle, Unavailable } from "./ui";
 
 function Sparkline({ values }: { values: number[] }) {
   if (values.length < 2) return <div className="h-7 fit:h-5" />;
@@ -144,7 +147,34 @@ function uvLevel(v: number): Level {
   return { label: "Ekstrem", text: "text-fuchsia-700", bar: "bg-fuchsia-600", pct };
 }
 
-export function AirQualityCard() {
+/** Kontrol ringkas purifier di kepala kartu Kualitas Udara; kontrol lengkap ada di halaman Perangkat. */
+function PurifierQuickControl({ device, hass }: { device: DeviceItem; hass: Hass }) {
+  const p = usePurifier(device, hass);
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <div className="min-w-0 text-right">
+        <p className="truncate text-xs font-semibold leading-tight text-ink">{device.name}</p>
+        <p className="truncate text-[11px] leading-tight text-ink-muted">
+          {p.shortStatus}
+          {p.air && (
+            <>
+              {" · ruangan "}
+              <strong className={`font-semibold ${p.air.text}`}>{p.air.label}</strong>
+            </>
+          )}
+        </p>
+      </div>
+      <Toggle on={p.on} disabled={!p.online} onChange={p.togglePower} label={p.on ? `Matikan ${device.name}` : `Nyalakan ${device.name}`} />
+    </div>
+  );
+}
+
+/** `stacked`: daftar tiga baris untuk kolom sempit di samping kartu Purifier. */
+export function AirQualityCard({ hass, stacked = false }: { hass: Hass; stacked?: boolean }) {
+  const { config } = useConfig();
+  // Kontrol ringkas hanya muncul bila purifier tidak punya kartu sendiri di Beranda.
+  const home = homePurifier(config?.devices ?? []);
+  const purifier = home && !home.replacesPower ? home.device : null;
   const { data, error, loading } = useWeather();
   const air = data?.air ?? null;
   const aqi = air?.aqi ?? null;
@@ -190,11 +220,45 @@ export function AirQualityCard() {
     },
   ];
 
+  if (stacked) {
+    return (
+      <Glass className="@container flex flex-col justify-between rounded-[22px] p-4 fit:min-h-0 fit:p-3.5">
+        <header className="mb-1.5 flex items-center justify-between gap-2 fit-short:mb-0.5">
+          <h2 className="shrink-0 text-[15px] font-semibold text-ink">Kualitas Udara</h2>
+          {advice && <span className={`truncate text-[11px] font-semibold @max-[13rem]:hidden ${advice.tone}`}>{advice.text}</span>}
+        </header>
+        <ul className="divide-y divide-stone-900/10">
+          {items.map(({ title, Icon, value, unit, level }) => (
+            <li key={title} className="flex min-h-9 items-center gap-1.5 fit-short:min-h-6">
+              <Icon className="size-3.5 shrink-0 text-ink-soft" aria-hidden />
+              <span className="shrink-0 text-[11px] text-ink-soft">{title}</span>
+              <span className="ml-auto text-base font-semibold leading-none tabular-nums text-ink fit-short:text-sm">{value}</span>
+              <span className="text-[10px] text-ink-muted @max-[13rem]:hidden">{unit}</span>
+              {level && <span className={`w-14 shrink-0 truncate text-right text-[10px] font-semibold ${level.text}`}>{level.label}</span>}
+            </li>
+          ))}
+        </ul>
+      </Glass>
+    );
+  }
+
   return (
     <Glass className="rounded-[22px] p-4 fit:p-3.5">
       <header className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-ink">Kualitas Udara</h2>
-        {advice && <span className={`truncate text-[11px] font-semibold ${advice.tone}`}>{advice.text}</span>}
+        {purifier ? (
+          <>
+            <div className="min-w-0 shrink-0">
+              <h2 className="text-[15px] font-semibold leading-tight text-ink">Kualitas Udara</h2>
+              {advice && <p className={`text-[11px] font-semibold leading-tight ${advice.tone}`}>{advice.text}</p>}
+            </div>
+            <PurifierQuickControl device={purifier} hass={hass} />
+          </>
+        ) : (
+          <>
+            <h2 className="text-[15px] font-semibold text-ink">Kualitas Udara</h2>
+            {advice && <span className={`truncate text-[11px] font-semibold ${advice.tone}`}>{advice.text}</span>}
+          </>
+        )}
       </header>
       <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {items.map(({ title, Icon, value, unit, level }) => (

@@ -1,14 +1,18 @@
 import { connection, NextResponse, type NextRequest } from "next/server";
-import { getAllowedEntityIds, getDeviceByEntityId } from "@/lib/config-repo";
+import { getAllowedEntityIds, getDeviceByCompanionId, getDeviceByEntityId } from "@/lib/config-repo";
 import { haFetch, isHaConfigured } from "@/lib/ha-server";
 
 // Only these domains and services can be invoked from the dashboard.
 const ALLOWED: Record<string, string[]> = {
   light: ["turn_on", "turn_off", "toggle"],
   climate: ["set_temperature", "set_hvac_mode", "set_fan_mode", "turn_on", "turn_off"],
+  fan: ["turn_on", "turn_off", "set_percentage"],
+  select: ["select_option"],
   switch: ["turn_on", "turn_off", "toggle"],
   script: ["turn_on"],
 };
+
+const KIND_BY_DOMAIN: Record<string, string> = { climate: "ac", fan: "purifier" };
 
 export async function POST(
   req: NextRequest,
@@ -29,10 +33,11 @@ export async function POST(
 
   const allowedIds = new Set(getAllowedEntityIds());
   const device = getDeviceByEntityId(entityId);
-  if (!allowedIds.has(entityId) || (!device && domain !== "script")) {
+  const companion = !device && (domain === "switch" || domain === "select") ? getDeviceByCompanionId(entityId) : null;
+  if (!allowedIds.has(entityId) || (!device && !companion && domain !== "script")) {
     return NextResponse.json({ error: "Entity tidak terdaftar atau dinonaktifkan" }, { status: 400 });
   }
-  if (device && device.kind !== (domain === "climate" ? "ac" : domain)) {
+  if (device && device.kind !== (KIND_BY_DOMAIN[domain] ?? domain)) {
     return NextResponse.json({ error: "Jenis perangkat tidak sesuai domain layanan" }, { status: 400 });
   }
 

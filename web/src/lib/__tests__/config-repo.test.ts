@@ -60,12 +60,12 @@ describe("config-repo and sqlite db", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("creates parent directory and runs idempotent user_version=1 migration with WAL mode", () => {
+  it("creates parent directory and runs idempotent user_version=2 migration with WAL mode", () => {
     const db = getDb();
     expect(fs.existsSync(dbPath)).toBe(true);
 
     const versionRow = db.prepare("PRAGMA user_version").get() as { user_version: number };
-    expect(versionRow.user_version).toBe(1);
+    expect(versionRow.user_version).toBe(2);
 
     const journalRow = db.prepare("PRAGMA journal_mode").get() as { journal_mode: string };
     expect(journalRow.journal_mode.toLowerCase()).toBe("wal");
@@ -80,7 +80,7 @@ describe("config-repo and sqlite db", () => {
     closeDb();
     const reopened = getDb();
     const versionAfter = reopened.prepare("PRAGMA user_version").get() as { user_version: number };
-    expect(versionAfter.user_version).toBe(1);
+    expect(versionAfter.user_version).toBe(2);
   });
 
   it("persists settings, encrypted secrets, devices, and slots with sanitized public/admin views", () => {
