@@ -1302,6 +1302,17 @@ export function SetupWizardPage() {
                     addLabel="Tambah AC"
                   />
                   <DeviceListEditor
+                    kind="purifier"
+                    title="Air Purifier (Opsional)"
+                    description="Pilih entity fan purifier. Sensor udara, filter, timer, UV, dan kunci anak dicari otomatis."
+                    devices={devices}
+                    onChange={setDevices}
+                    entities={discovered}
+                    entitiesLoading={discoverLoading}
+                    entitiesError={discoverError}
+                    addLabel="Tambah Purifier"
+                  />
+                  <DeviceListEditor
                     kind="camera"
                     title="Kamera CCTV"
                     description="Petakan kamera HA dengan nama kamera Frigate jika diaktifkan."

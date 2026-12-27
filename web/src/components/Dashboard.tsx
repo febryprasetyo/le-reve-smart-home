@@ -56,7 +56,7 @@ export function Dashboard() {
           <HumidityCard hass={hass} />
           {showPower && <PowerCard hass={hass} />}
         </div>
-        {showAirQuality && <AirQualityCard />}
+        {showAirQuality && <AirQualityCard hass={hass} />}
       </div>
     </div>
   );

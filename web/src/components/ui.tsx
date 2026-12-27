@@ -13,15 +13,26 @@ export function CardTitle({ children, right }: { children: ReactNode; right?: Re
   );
 }
 
-export function Toggle({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+export function Toggle({
+  on,
+  onChange,
+  label,
+  disabled = false,
+}: {
+  on: boolean;
+  onChange: () => void;
+  label: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       onClick={onChange}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 ${
+      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40 ${
         on
           ? "bg-amber-500 shadow-sm"
           : "border border-stone-900/15 bg-stone-300/80"

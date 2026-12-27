@@ -149,6 +149,7 @@ const MAIN_SLOTS: Array<{
 const DEVICE_GROUPS: Array<{ kind: DeviceItem["kind"]; title: string; addLabel: string }> = [
   { kind: "light", title: "Lampu", addLabel: "Tambah Lampu" },
   { kind: "ac", title: "AC", addLabel: "Tambah AC" },
+  { kind: "purifier", title: "Air purifier", addLabel: "Tambah Purifier" },
   { kind: "camera", title: "Kamera CCTV", addLabel: "Tambah Kamera" },
   { kind: "switch", title: "Saklar", addLabel: "Tambah Saklar" },
   { kind: "script", title: "Script dan skenario", addLabel: "Tambah Script" },
@@ -185,6 +186,8 @@ function kindGroupLabel(kind: DeviceItem["kind"]): string {
       return "Lampu";
     case "ac":
       return "Iklim / AC";
+    case "purifier":
+      return "Air Purifier";
     case "camera":
       return "CCTV";
     case "switch":

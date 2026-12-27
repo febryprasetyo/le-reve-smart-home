@@ -22,14 +22,16 @@ import { useHassContext } from "@/hooks/HassProvider";
 import type { Hass } from "@/hooks/useHass";
 import { fmtAgo, useNow } from "@/lib/format";
 import { PageTitle } from "../Shell";
+import { PurifierCard } from "../PurifierCard";
 import { Dot, Glass, Toggle } from "../ui";
 
-type CategoryId = "all" | "light" | "ac" | "switch" | "script" | "sensor";
+type CategoryId = "all" | "light" | "ac" | "purifier" | "switch" | "script" | "sensor";
 
 const CATEGORIES: { id: CategoryId; label: string }[] = [
   { id: "all", label: "Semua" },
   { id: "light", label: "Lampu" },
   { id: "ac", label: "AC" },
+  { id: "purifier", label: "Purifier" },
   { id: "switch", label: "Sakelar" },
   { id: "script", label: "Skrip" },
   { id: "sensor", label: "Sensor" },
@@ -367,6 +369,7 @@ export function PerangkatPage() {
 
   const lights = filtered.filter((d) => d.kind === "light");
   const acs = filtered.filter((d) => d.kind === "ac");
+  const purifiers = filtered.filter((d) => d.kind === "purifier");
   const switches = filtered.filter((d) => d.kind === "switch");
   const scripts = filtered.filter((d) => d.kind === "script");
   const sensors = filtered.filter((d) => d.kind === "sensor" || d.kind === "network");
@@ -438,7 +441,7 @@ export function PerangkatPage() {
           <SlidersHorizontal className="mx-auto size-9 text-ink-muted" aria-hidden />
           <h2 className="mt-3 text-base font-semibold text-ink">Belum ada perangkat ditambahkan</h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">
-            Tambahkan lampu, AC, sakelar, skrip, atau sensor dari Home Assistant melalui menu Pengaturan.
+            Tambahkan lampu, AC, purifier, sakelar, skrip, atau sensor dari Home Assistant melalui menu Pengaturan.
           </p>
           <Link
             href="/pengaturan"
@@ -484,6 +487,19 @@ export function PerangkatPage() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {acs.map((d) => (
                   <AcItemCard key={d.id} device={d} hass={hass} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {purifiers.length > 0 && (
+            <section aria-labelledby="sec-purifier" className="space-y-3">
+              <h2 id="sec-purifier" className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+                Air Purifier ({purifiers.length})
+              </h2>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {purifiers.map((d) => (
+                  <PurifierCard key={d.id} device={d} hass={hass} />
                 ))}
               </div>
             </section>

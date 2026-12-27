@@ -3,6 +3,7 @@ import { z } from "zod";
 export const DEVICE_KINDS = [
   "light",
   "ac",
+  "purifier",
   "camera",
   "switch",
   "sensor",

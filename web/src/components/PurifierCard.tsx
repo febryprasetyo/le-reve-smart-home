@@ -1,0 +1,194 @@
+"use client";
+
+import { Fan, Filter, Lock, Sparkles, Timer, Wind } from "lucide-react";
+import type { DeviceItem } from "@/lib/config-schema";
+import type { Hass } from "@/hooks/useHass";
+import { activeMode, airLevel, purifierModes, readPurifierMeta, timerLabel } from "@/lib/purifier";
+import { Glass, Toggle } from "./ui";
+
+const FILTER_LOW_PCT = 10;
+const isOnline = (state: string | undefined) => state !== undefined && state !== "unavailable" && state !== "unknown";
+
+/** Status dan perintah purifier, dipakai bersama oleh kartu Perangkat dan kontrol ringkas di Beranda. */
+export function usePurifier(device: DeviceItem, hass: Hass) {
+  const s = hass.states[device.entityId];
+  const a = (s?.attributes ?? {}) as { percentage?: number | null; percentage_step?: number };
+  const meta = readPurifierMeta(device.meta);
+  const online = isOnline(s?.state);
+  const on = online && s?.state === "on";
+  const modes = purifierModes(a.percentage_step);
+  const mode = on ? activeMode(modes, a.percentage) : null;
+  const companion = (id: string | undefined) => {
+    const c = id ? hass.states[id] : undefined;
+    return c && isOnline(c.state) ? c : undefined;
+  };
+
+  return {
+    online,
+    on,
+    modes,
+    mode,
+    shortStatus: !s ? "Tidak ditemukan" : !online ? "Tidak terhubung" : on ? (mode?.label ?? "Menyala") : "Mati",
+    air: online ? airLevel(companion(meta.airQualityEntity)?.state) : null,
+    filter: online ? companion(meta.filterEntity) : undefined,
+    timer: companion(meta.timerEntity),
+    uv: companion(meta.uvEntity),
+    childLock: companion(meta.childLockEntity),
+    meta,
+    togglePower: () => {
+      void hass.callService("fan", on ? "turn_off" : "turn_on", { entity_id: device.entityId }, { state: on ? "off" : "on" });
+    },
+    setMode: (percentage: number) => {
+      void hass.callService("fan", "set_percentage", { entity_id: device.entityId, percentage }, { attributes: { percentage } });
+    },
+  };
+}
+
+const chipCls = (active: boolean) =>
+  `flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-xs font-medium transition ${
+    active ? "bg-amber-500/20 text-amber-900 hover:bg-amber-500/30" : "bg-track text-ink-soft hover:bg-track-strong"
+  }`;
+
+export function PurifierCard({ device, hass }: { device: DeviceItem; hass: Hass }) {
+  const p = usePurifier(device, hass);
+  const filterPct = p.filter ? Number(p.filter.state) : Number.NaN;
+  const timerOptions = Array.isArray(p.timer?.attributes.options) ? (p.timer.attributes.options as string[]) : [];
+  const timerActive = Boolean(p.timer && timerLabel(p.timer.state) !== "Mati");
+
+  const toggleSwitch = (entityId: string, on: boolean) => {
+    void hass.callService("switch", on ? "turn_off" : "turn_on", { entity_id: entityId }, { state: on ? "off" : "on" });
+  };
+
+  return (
+    <Glass className="flex flex-col gap-4 rounded-[22px] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={`grid size-11 shrink-0 place-items-center rounded-full ${p.on ? "bg-emerald-600/15 text-emerald-700" : "bg-track text-ink-soft"}`}
+          >
+            <Wind className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h3 className="truncate text-sm font-semibold text-ink">{device.name}</h3>
+            <p className="truncate text-xs text-ink-muted">
+              {p.mode ? `Menyala · ${p.mode.label}` : p.shortStatus}
+              {device.area?.trim() ? ` · ${device.area.trim()}` : ""}
+            </p>
+          </div>
+        </div>
+        <Toggle on={p.on} disabled={!p.online} onChange={p.togglePower} label={p.on ? `Matikan ${device.name}` : `Nyalakan ${device.name}`} />
+      </div>
+
+      {(p.meta.airQualityEntity || p.meta.filterEntity) && (
+        <div className="flex gap-2.5">
+          {p.meta.airQualityEntity && (
+            <div className="min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5">
+              <p className="text-xs text-ink-muted">Udara ruangan</p>
+              <p className={`mt-1 flex items-center gap-2 text-2xl font-semibold leading-none ${p.air?.text ?? "text-ink-muted"}`}>
+                {p.air && <span className={`size-2.5 shrink-0 rounded-full ${p.air.dot}`} aria-hidden />}
+                {p.air?.label ?? "-"}
+              </p>
+            </div>
+          )}
+          {p.meta.filterEntity && (
+            <div className="min-w-0 flex-1 rounded-2xl bg-chip-soft px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-xs text-ink-muted">
+                <Filter className="size-3.5" aria-hidden />
+                Filter
+              </p>
+              <p
+                className={`mt-1 text-2xl font-semibold leading-none tabular-nums ${
+                  !Number.isFinite(filterPct) ? "text-ink-muted" : filterPct <= FILTER_LOW_PCT ? "text-red-700" : "text-ink"
+                }`}
+              >
+                {Number.isFinite(filterPct) ? `${Math.round(filterPct)}%` : "-"}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div>
+        <p id={`mode-${device.id}`} className="mb-2 flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+          <Fan className="size-3.5" aria-hidden />
+          Mode kipas
+        </p>
+        <div role="radiogroup" aria-labelledby={`mode-${device.id}`} className="flex gap-1 rounded-full bg-track p-1">
+          {p.modes.map((m) => {
+            const selected = p.mode?.percentage === m.percentage;
+            return (
+              <button
+                key={m.percentage}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={!p.on}
+                onClick={() => p.setMode(m.percentage)}
+                className={`min-h-10 min-w-0 flex-1 rounded-full text-xs font-medium transition disabled:opacity-40 ${
+                  selected ? "bg-white font-semibold text-ink shadow-xs" : "text-ink-soft hover:text-ink"
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {(p.timer || p.uv || p.childLock) && (
+        <div className="flex gap-2">
+          {p.timer && timerOptions.length > 0 && (
+            <label className={`${chipCls(timerActive)} ${p.on ? "" : "opacity-40"}`}>
+              <Timer className="size-3.5 shrink-0" aria-hidden />
+              <span className="sr-only">Timer {device.name}</span>
+              <select
+                value={p.timer.state}
+                disabled={!p.on}
+                onChange={(e) =>
+                  void hass.callService(
+                    "select",
+                    "select_option",
+                    { entity_id: p.timer!.entity_id, option: e.target.value },
+                    { state: e.target.value },
+                  )
+                }
+                className="min-w-0 cursor-pointer appearance-none bg-transparent disabled:cursor-not-allowed"
+              >
+                {timerOptions.map((o) => (
+                  <option key={o} value={o} className="bg-[#fbf8f2] text-[#1f2433]">
+                    {timerLabel(o) === "Mati" ? "Timer mati" : `Timer ${timerLabel(o)}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {p.uv && (
+            <button
+              type="button"
+              aria-pressed={p.uv.state === "on"}
+              disabled={!p.on}
+              onClick={() => toggleSwitch(p.uv!.entity_id, p.uv!.state === "on")}
+              className={`${chipCls(p.uv.state === "on")} disabled:opacity-40`}
+            >
+              <Sparkles className="size-3.5 shrink-0" aria-hidden />
+              UV
+            </button>
+          )}
+          {/* Tetap aktif saat purifier mati, supaya kunci selalu bisa dibuka. */}
+          {p.childLock && (
+            <button
+              type="button"
+              aria-pressed={p.childLock.state === "on"}
+              disabled={!p.online}
+              onClick={() => toggleSwitch(p.childLock!.entity_id, p.childLock!.state === "on")}
+              className={`${chipCls(p.childLock.state === "on")} disabled:opacity-40`}
+            >
+              <Lock className="size-3.5 shrink-0" aria-hidden />
+              Kunci anak
+            </button>
+          )}
+        </div>
+      )}
+    </Glass>
+  );
+}

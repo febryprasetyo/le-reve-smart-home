@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const MIGRATION_V1_SQL = `
 CREATE TABLE IF NOT EXISTS app_config (
@@ -59,6 +59,35 @@ CREATE INDEX IF NOT EXISTS idx_settings_audit_created
   ON settings_audit (created_at DESC);
 `;
 
+// SQLite tidak bisa mengubah CHECK pada tabel yang ada, jadi tabel devices disalin ke tabel baru.
+const MIGRATION_V2_SQL = `
+CREATE TABLE devices_v2 (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('light', 'ac', 'purifier', 'camera', 'switch', 'sensor', 'script', 'network')),
+  entity_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  icon TEXT,
+  area TEXT,
+  meta_json TEXT NOT NULL DEFAULT '{}',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+INSERT INTO devices_v2 (id, kind, entity_id, name, icon, area, meta_json, sort_order, enabled, created_at, updated_at)
+  SELECT id, kind, entity_id, name, icon, area, meta_json, sort_order, enabled, created_at, updated_at FROM devices;
+
+DROP TABLE devices;
+ALTER TABLE devices_v2 RENAME TO devices;
+
+CREATE INDEX idx_devices_kind_sort
+  ON devices (kind, enabled, sort_order, name);
+
+CREATE INDEX idx_devices_entity_id
+  ON devices (entity_id);
+`;
+
 let cachedDb: DatabaseSync | null = null;
 let cachedPath: string | null = null;
 
@@ -98,8 +127,10 @@ function initializeSchema(db: DatabaseSync): void {
   if (currentVersion < SCHEMA_VERSION) {
     withTransaction(db, () => {
       const checkRow = db.prepare("PRAGMA user_version").get() as { user_version: number } | undefined;
-      if ((checkRow?.user_version ?? 0) < SCHEMA_VERSION) {
-        db.exec(MIGRATION_V1_SQL);
+      const version = checkRow?.user_version ?? 0;
+      if (version < SCHEMA_VERSION) {
+        if (version < 1) db.exec(MIGRATION_V1_SQL);
+        if (version < 2) db.exec(MIGRATION_V2_SQL);
         db.exec(`PRAGMA user_version = ${SCHEMA_VERSION};`);
       }
     });
