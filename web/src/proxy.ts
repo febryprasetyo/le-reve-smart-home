@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authConfigured, isLocalRequest, SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
 
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout", "/api/health"];
+// Browser mengambil manifest tanpa cookie, jadi harus terbuka agar nama dan ikon aplikasi terbaca lewat domain.
+const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout", "/api/health", "/manifest.webmanifest"];
 
 /** Lokal: bebas. Lewat tunnel/domain: wajib sesi login yang sah. */
 export function proxy(request: NextRequest) {
